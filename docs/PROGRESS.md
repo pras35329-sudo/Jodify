@@ -4,7 +4,40 @@ A running record of what's built, phase by phase. Updated at the end of each pha
 
 ---
 
-## Phase 2 — Database & Auth ✅ (in review)
+## Phase 3 — Profiles & onboarding ✅ (in review)
+
+**Built**
+- Migration `0009_storage.sql`: private `photos` bucket + owner-only storage RLS.
+- **ML**: provider-agnostic `llm.py` (Gemini / Groq / Ollama) with an offline
+  template **fallback**; `POST /profile/assist` (F17) + `GET /llm/status`;
+  `httpx` added; **3 unit tests pass**; endpoint smoke-tested via TestClient.
+- **Web**:
+  - Declarative profile schema (`lib/profile.ts`) + native form controls
+    (choice/multi chips, scale, toggle, tag input) — no extra Radix deps.
+  - **7-step onboarding wizard** (Identity → Basics → Photos → About you →
+    Conflict style → Life Blueprint → Privacy), saving each section via
+    RLS-protected upserts; loads existing answers so it doubles as the editor;
+    sets `onboarding_completed`.
+  - 18+ validated client-side (DB trigger is the backstop).
+  - Photo uploader (max 6, 5 MB, primary, delete) to Supabase Storage with
+    signed URLs.
+  - AI bio helper (`/api/profile/assist` proxy, auth-gated, local fallback if
+    ML is down) — suggestion only, never auto-posts.
+  - `/profile` view page; `/account` links to onboarding/profile.
+  - **Production build passes** (9 routes).
+
+**How to run / test**
+- Apply `0009` (and `0001`–`0008` if not yet). Create the `photos` bucket.
+- `npm run dev`, `uvicorn main:app` in `services/ml`.
+- Sign in → `/onboarding` → walk the 7 steps (try "Improve my bio with AI") →
+  lands on `/profile`.
+- ML tests: `cd services/ml && pytest`.
+
+**What's next:** Phase 4 — Seed data.
+
+---
+
+## Phase 2 — Database & Auth ✅
 
 **Built**
 - **8 SQL migrations** (`supabase/migrations/0001`–`0008`) covering every table:

@@ -1,0 +1,127 @@
+"""Provider-agnostic LLM wrapper for Jodify.
+
+Supports three *free* options selected via the LLM_PROVIDER env var:
+  - gemini : Google Gemini API free tier
+  - groq   : Groq free tier (OpenAI-compatible endpoint)
+  - ollama : local Llama/Qwen via Ollama
+
+Every call degrades gracefully: if no provider is configured, the key is
+missing, or the request fails, callers fall back to a deterministic template
+so the demo always works offline. Nothing here needs the database.
+"""
+
+from __future__ import annotations
+
+import os
+from typing import Optional
+
+import httpx
+
+DEFAULT_TIMEOUT = 20.0
+
+
+class LLMUnavailable(Exception):
+    """Raised when no provider can satisfy a request; callers should fall back."""
+
+
+def _provider() -> str:
+    return os.getenv("LLM_PROVIDER", "").strip().lower()
+
+
+def generate(system: str, user: str, max_tokens: int = 320) -> str:
+    """Return a completion string, or raise LLMUnavailable.
+
+    Kept synchronous: FastAPI runs sync handlers in a threadpool, and this
+    keeps the provider branches easy to read for the viva.
+    """
+    provider = _provider()
+    if provider == "gemini":
+        return _gemini(system, user, max_tokens)
+    if provider == "groq":
+        return _groq(system, user, max_tokens)
+    if provider == "ollama":
+        return _ollama(system, user, max_tokens)
+    raise LLMUnavailable(f"No LLM provider configured (LLM_PROVIDER={provider!r}).")
+
+
+# --- Gemini ----------------------------------------------------------------
+def _gemini(system: str, user: str, max_tokens: int) -> str:
+    key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not key:
+        raise LLMUnavailable("GEMINI_API_KEY not set.")
+    model = os.getenv("GEMINI_MODEL", "gemini-1.5-flash")
+    url = (
+        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    )
+    payload = {
+        "system_instruction": {"parts": [{"text": system}]},
+        "contents": [{"role": "user", "parts": [{"text": user}]}],
+        "generationConfig": {"maxOutputTokens": max_tokens, "temperature": 0.7},
+    }
+    try:
+        with httpx.Client(timeout=DEFAULT_TIMEOUT) as client:
+            r = client.post(url, params={"key": key}, json=payload)
+            r.raise_for_status()
+            data = r.json()
+        return data["candidates"][0]["content"]["parts"][0]["text"].strip()
+    except (httpx.HTTPError, KeyError, IndexError) as exc:
+        raise LLMUnavailable(f"Gemini request failed: {exc}") from exc
+
+
+# --- Groq (OpenAI-compatible) ----------------------------------------------
+def _groq(system: str, user: str, max_tokens: int) -> str:
+    key = os.getenv("GROQ_API_KEY", "").strip()
+    if not key:
+        raise LLMUnavailable("GROQ_API_KEY not set.")
+    model = os.getenv("GROQ_MODEL", "llama-3.1-8b-instant")
+    try:
+        with httpx.Client(timeout=DEFAULT_TIMEOUT) as client:
+            r = client.post(
+                "https://api.groq.com/openai/v1/chat/completions",
+                headers={"Authorization": f"Bearer {key}"},
+                json={
+                    "model": model,
+                    "messages": [
+                        {"role": "system", "content": system},
+                        {"role": "user", "content": user},
+                    ],
+                    "max_tokens": max_tokens,
+                    "temperature": 0.7,
+                },
+            )
+            r.raise_for_status()
+            data = r.json()
+        return data["choices"][0]["message"]["content"].strip()
+    except (httpx.HTTPError, KeyError, IndexError) as exc:
+        raise LLMUnavailable(f"Groq request failed: {exc}") from exc
+
+
+# --- Ollama (local) --------------------------------------------------------
+def _ollama(system: str, user: str, max_tokens: int) -> str:
+    base = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434").rstrip("/")
+    model = os.getenv("OLLAMA_MODEL", "qwen2.5:3b")
+    try:
+        with httpx.Client(timeout=max(DEFAULT_TIMEOUT, 60.0)) as client:
+            r = client.post(
+                f"{base}/api/chat",
+                json={
+                    "model": model,
+                    "stream": False,
+                    "options": {"num_predict": max_tokens, "temperature": 0.7},
+                    "messages": [
+                        {"role": "system", "content": system},
+                        {"role": "user", "content": user},
+                    ],
+                },
+            )
+            r.raise_for_status()
+            data = r.json()
+        return data["message"]["content"].strip()
+    except (httpx.HTTPError, KeyError) as exc:
+        raise LLMUnavailable(f"Ollama request failed: {exc}") from exc
+
+
+def provider_label() -> Optional[str]:
+    """Human-readable provider name, or None if unconfigured."""
+    p = _provider()
+    return p or None

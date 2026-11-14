@@ -1,6 +1,8 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { SignOutButton } from "@/components/sign-out-button";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -61,10 +63,21 @@ export default async function AccountPage() {
             </p>
             <p>
               <span className="text-muted-foreground">Onboarding: </span>
-              {profile?.onboarding_completed ? "complete" : "pending (Phase 3)"}
+              {profile?.onboarding_completed ? "complete" : "pending"}
             </p>
           </div>
-          <SignOutButton />
+          <div className="flex flex-wrap gap-2">
+            {profile?.onboarding_completed ? (
+              <Button asChild>
+                <Link href="/profile">My profile</Link>
+              </Button>
+            ) : (
+              <Button asChild>
+                <Link href="/onboarding">Complete onboarding</Link>
+              </Button>
+            )}
+            <SignOutButton />
+          </div>
         </CardContent>
       </Card>
     </Shell>

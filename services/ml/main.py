@@ -13,6 +13,9 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+import llm
+from profile_assist import ProfileAssistRequest, ProfileAssistResponse, suggest
+
 APP_NAME = "jodify-ml"
 APP_VERSION = "0.1.0"
 
@@ -50,6 +53,22 @@ def root() -> HealthResponse:
 def health() -> HealthResponse:
     """Liveness check used by the frontend and uptime monitors."""
     return HealthResponse(status="ok", service=APP_NAME, version=APP_VERSION)
+
+
+@app.post("/profile/assist", response_model=ProfileAssistResponse, tags=["profile"])
+def profile_assist(req: ProfileAssistRequest) -> ProfileAssistResponse:
+    """AI profile helper (F17): suggest an improved bio + tips.
+
+    Returns a suggestion the user edits before saving — never auto-posts.
+    Falls back to a deterministic template when no LLM provider is configured.
+    """
+    return suggest(req)
+
+
+@app.get("/llm/status", tags=["meta"])
+def llm_status() -> dict:
+    """Report which LLM provider (if any) is configured — handy for the demo."""
+    return {"provider": llm.provider_label()}
 
 
 if __name__ == "__main__":
