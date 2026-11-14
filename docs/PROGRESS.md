@@ -4,7 +4,36 @@ A running record of what's built, phase by phase. Updated at the end of each pha
 
 ---
 
-## Phase 3 — Profiles & onboarding ✅ (in review)
+## Phase 4 — Seed data ✅ (in review)
+
+**Built** — new `services/ml/seed/` package (own `requirements-seed.txt`, not in the ML image):
+- `generate.py` — synthetic user generator (Faker `en_IN` + templates): genders,
+  orientations, Indian cities/tiers, blueprints, questionnaires, bios. Deterministic.
+- `compatibility.py` — hidden "true" compatibility (blueprint/values/interests/
+  personality/age/timeline/intent). The ground truth, separate from the app's ranker.
+- `interactions.py` — simulates likes/passes/replies from compatibility + latent
+  popularity + noise over gender/orientation-valid candidate pools.
+- `datasets.py` — OkCupid + Speed Dating loaders/normalizers (pure, testable).
+- `supabase_loader.py` — loads a subset into Supabase via service role.
+- `run.py` — CLI: `generate` / `load`.
+- **7 new tests pass** (10 total in the ML suite).
+
+**Generated (seed 42, 3000 users)** → `data/processed/` (gitignored, reproducible):
+- 3,000 users, **LGBTQ+ 17.7%**, no-dowry pledge 54%.
+- 118,640 interactions (29% like rate), 169 mutual matches, 94 replies.
+- `seed_users.jsonl`, `seed_interactions.csv`, `seed_replies.csv`, `seed_summary.json`.
+
+**How to run / test**
+- `cd services/ml && pip install -r seed/requirements-seed.txt`
+- `python -m seed.run generate --users 3000 --seed 42`
+- `python -m seed.run load --limit 200` (needs `SUPABASE_URL` + service role)
+- `pytest`
+
+**What's next:** Phase 5 — Matching engine v1.
+
+---
+
+## Phase 3 — Profiles & onboarding ✅
 
 **Built**
 - Migration `0009_storage.sql`: private `photos` bucket + owner-only storage RLS.

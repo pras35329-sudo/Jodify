@@ -1,0 +1,6 @@
+# Seed-data tooling only — NOT installed in the deployed ML image.
+# Install separately: pip install -r services/ml/seed/requirements-seed.txt
+numpy==2.1.3
+pandas==2.2.3
+Faker==30.8.2
+supabase==2.9.1
