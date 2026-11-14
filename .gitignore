@@ -1,0 +1,52 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Next.js
+apps/web/.next/
+apps/web/out/
+apps/web/build/
+.vercel
+
+# Production
+dist/
+build/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+
+# Environment — never commit real secrets
+.env
+.env.local
+.env*.local
+!.env.example
+
+# Data — raw datasets are gitignored (too large / licensing)
+data/raw/
+data/processed/*
+!data/processed/.gitkeep
+
+# Supabase
+supabase/.branches/
+supabase/.temp/
+
+# Logs & OS
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Editor
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp

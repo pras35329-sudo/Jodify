@@ -1,0 +1,82 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * shadcn/ui design tokens. A warm, respectful palette (rose/plum accent)
+ * — intentionally unlike cluttered traditional matrimony sites.
+ * Light + dark both defined so Phase 13 dark mode is free.
+ */
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 240 10% 12%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 240 10% 12%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 240 10% 12%;
+
+    --primary: 346 70% 49%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 340 20% 96%;
+    --secondary-foreground: 240 10% 20%;
+
+    --muted: 340 20% 96%;
+    --muted-foreground: 240 5% 45%;
+
+    --accent: 275 45% 95%;
+    --accent-foreground: 275 40% 30%;
+
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 340 15% 90%;
+    --input: 340 15% 90%;
+    --ring: 346 70% 49%;
+
+    --radius: 0.75rem;
+  }
+
+  .dark {
+    --background: 240 10% 8%;
+    --foreground: 0 0% 96%;
+
+    --card: 240 10% 11%;
+    --card-foreground: 0 0% 96%;
+
+    --popover: 240 10% 11%;
+    --popover-foreground: 0 0% 96%;
+
+    --primary: 346 72% 58%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 240 6% 18%;
+    --secondary-foreground: 0 0% 96%;
+
+    --muted: 240 6% 18%;
+    --muted-foreground: 240 5% 65%;
+
+    --accent: 275 30% 22%;
+    --accent-foreground: 275 40% 88%;
+
+    --destructive: 0 62% 45%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 240 6% 20%;
+    --input: 240 6% 20%;
+    --ring: 346 72% 58%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+}

@@ -1,0 +1,9 @@
+# Jodify ML service — Phase 1 (skeleton only).
+# Heavier ML deps (sentence-transformers, scikit-learn, lightfm, shap,
+# detoxify, deepface, nudenet, bertopic ...) are added per phase so the
+# image stays small and installs stay fast on free tiers.
+
+fastapi==0.115.5
+uvicorn[standard]==0.32.1
+pydantic==2.10.2
+python-dotenv==1.0.1

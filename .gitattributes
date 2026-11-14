@@ -1,0 +1,11 @@
+# Normalize line endings — keep LF in the repo, let git handle checkout.
+* text=auto eol=lf
+
+# Binary assets should never be normalized.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary

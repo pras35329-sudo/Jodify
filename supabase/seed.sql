@@ -1,0 +1,3 @@
+-- Jodify local seed data.
+-- Populated in Phase 4 (synthetic user generator writes here or via script).
+-- Placeholder for now.
