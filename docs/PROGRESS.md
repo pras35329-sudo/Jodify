@@ -4,7 +4,37 @@ A running record of what's built, phase by phase. Updated at the end of each pha
 
 ---
 
-## Phase 1 — Foundation ✅ (in review)
+## Phase 2 — Database & Auth ✅ (in review)
+
+**Built**
+- **8 SQL migrations** (`supabase/migrations/0001`–`0008`) covering every table:
+  profiles, identity (sensitive, owner-only), preferences (with fairness flags),
+  photos, questionnaire_answers, blueprint, embeddings (pgvector 384 + HNSW),
+  interactions, daily_suggestions, matches, conversations, messages, blocks,
+  reports, verifications, moderation_queue, family_links, couple_checkins,
+  events, rsvps, survey_responses.
+- **Row Level Security** enabled on all tables with per-table policies; helper
+  functions `is_admin()`, `is_in_match()`, `is_in_conversation()`.
+- **18+ enforcement** via `enforce_adult()` trigger; auto profile creation via
+  `handle_new_user()` on signup.
+- **Fairness in schema**: caste/religion ranking flags default OFF; no skin-tone
+  column anywhere; orientation/gender-history isolated with strict RLS.
+- **Auth (web)**: `@supabase/ssr` browser + server clients, session middleware,
+  email-OTP login page, `/account` gate, sign-out; shadcn `button/input/label/card`.
+  Degrades gracefully when Supabase env is unset. **Production build passes.**
+
+**How to run / test**
+- Apply schema: run `supabase/migrations/0001`–`0008` in the Supabase SQL editor
+  (or `supabase db reset` locally). See `supabase/README.md`.
+- Set `apps/web/.env.local` with the project URL + anon key; add `{{ .Token }}`
+  to the Magic Link email template for 6-digit codes.
+- `npm run dev` → visit `/login`, sign in with the emailed code → `/account`.
+
+**What's next:** Phase 3 — Profiles & onboarding.
+
+---
+
+## Phase 1 — Foundation ✅
 
 **Built**
 - Monorepo with npm workspaces (`apps/*`).

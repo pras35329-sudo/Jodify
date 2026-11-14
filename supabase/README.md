@@ -21,8 +21,51 @@ moderation_queue) lands in **Phase 2**.
 
 ```
 supabase/
-  migrations/   # timestamped SQL migrations (Phase 2+)
-  seed.sql      # local seed data
+  migrations/   # SQL migrations, applied in filename order
+  seed.sql      # local seed data (Phase 4)
 ```
 
-Enable the `vector` (pgvector) extension in Phase 2 for embedding search.
+## Applying the schema (Phase 2)
+
+**Option A — hosted project (recommended for the demo):**
+Open your project's **SQL Editor** and run the files in
+`supabase/migrations/` in order (`0001` → `0008`). Or, with the CLI linked:
+
+```bash
+supabase link --project-ref <your-ref>
+supabase db push
+```
+
+**Option B — local stack (Docker):**
+
+```bash
+supabase start        # starts Postgres + Studio + Inbucket (email)
+supabase db reset     # applies all migrations (+ seed.sql)
+```
+
+### What the migrations create
+- `0001` extensions (pgcrypto, **pgvector**), enum types, `set_updated_at()`
+- `0002` `profiles`, `identity`, `preferences`, `photos` + 18+ trigger, auto-profile on signup, `is_admin()`
+- `0003` `questionnaire_answers`, `blueprint`
+- `0004` `embeddings` (vector(384) + HNSW index)
+- `0005` `interactions`, `daily_suggestions`, `matches`, `conversations`, `messages`
+- `0006` `blocks`, `reports`, `verifications`, `moderation_queue`
+- `0007` `family_links`, `couple_checkins`, `events`, `rsvps`, `survey_responses`
+- `0008` **Row Level Security** — enabled on every table, with policies
+
+## Email OTP (6-digit code) login
+
+The web login uses a passwordless 6-digit code. In **Authentication →
+Email Templates → Magic Link**, make sure the template includes the token, e.g.:
+
+```
+Your Jodify code is: {{ .Token }}
+```
+
+Locally, `supabase start` runs **Inbucket** (http://localhost:54324) where you
+can read the code without a real inbox.
+
+## Security notes
+- The browser uses the **anon** key only; every table is protected by RLS.
+- The ML service / server actions use the **service role** key, which bypasses
+  RLS — keep it server-side only, never in `NEXT_PUBLIC_*`.

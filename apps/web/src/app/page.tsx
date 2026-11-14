@@ -1,4 +1,7 @@
+import Link from "next/link";
 import { HeartHandshake, ShieldCheck, Sparkles } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
 
 /**
  * Phase 1 placeholder landing page.
@@ -43,8 +46,12 @@ export default function Home() {
           />
         </div>
 
+        <Button asChild size="lg">
+          <Link href="/login">Get started</Link>
+        </Button>
+
         <p className="rounded-lg border bg-card px-4 py-2 text-sm text-muted-foreground">
-          ✅ Phase 1 — Foundation scaffolding is live.
+          ✅ Phase 2 — Database &amp; Auth wired up.
         </p>
       </div>
     </main>
