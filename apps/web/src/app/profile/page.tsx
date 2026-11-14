@@ -109,6 +109,9 @@ export default async function ProfilePage() {
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-bold">My profile</h1>
           <div className="flex gap-2">
+            <Button asChild size="sm">
+              <Link href="/matches">Today&apos;s matches</Link>
+            </Button>
             <Button asChild variant="outline" size="sm">
               <Link href="/onboarding">
                 <Pencil className="h-4 w-4" /> Edit

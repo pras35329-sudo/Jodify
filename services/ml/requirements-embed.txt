@@ -1,0 +1,5 @@
+# Optional: real semantic embeddings (384-dim, matches pgvector column).
+# Large (pulls torch). Install only when you want true bio similarity:
+#   pip install -r requirements-embed.txt
+# Without it, embeddings.py uses a deterministic hashing fallback.
+sentence-transformers==3.3.1

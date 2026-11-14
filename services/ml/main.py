@@ -9,11 +9,15 @@ from __future__ import annotations
 
 import os
 
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from typing import List, Optional
 
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
+
+import embeddings as emb
 import llm
+import scoring
 from profile_assist import ProfileAssistRequest, ProfileAssistResponse, suggest
 
 APP_NAME = "jodify-ml"
@@ -68,7 +72,122 @@ def profile_assist(req: ProfileAssistRequest) -> ProfileAssistResponse:
 @app.get("/llm/status", tags=["meta"])
 def llm_status() -> dict:
     """Report which LLM provider (if any) is configured — handy for the demo."""
-    return {"provider": llm.provider_label()}
+    return {"provider": llm.provider_label(), "embedding_backend": emb.backend()}
+
+
+# ---------------------------------------------------------------------------
+# Matching engine v1 (Phase 5)
+# ---------------------------------------------------------------------------
+class ScoreProfile(BaseModel):
+    """A profile shaped for scoring. All fields optional so partial data works."""
+
+    id: Optional[str] = None
+    age: Optional[int] = None
+    city: Optional[str] = None
+    bio: Optional[str] = None
+    interests: List[str] = Field(default_factory=list)
+    relationship_intent: Optional[str] = None
+    marriage_timeline: Optional[str] = None
+    kids: Optional[str] = None
+    values: List[str] = Field(default_factory=list)
+    big5: dict = Field(default_factory=dict)
+    financial: dict = Field(default_factory=dict)
+    conflict: dict = Field(default_factory=dict)
+    blueprint: dict = Field(default_factory=dict)
+    bio_embedding: Optional[List[float]] = None
+
+
+class PairRequest(BaseModel):
+    a: ScoreProfile
+    b: ScoreProfile
+    phrase_with_llm: bool = False
+
+
+def _maybe_llm_phrasing(sentence: str, factors: List[str]) -> str:
+    """Optionally reword the deterministic explanation more warmly."""
+    try:
+        text = llm.generate(
+            system=(
+                "You turn match factors into one warm, specific sentence for a "
+                "matchmaking app. No clichés, no mention of caste/religion/looks. "
+                "Return only the sentence."
+            ),
+            user="Factors: " + "; ".join(factors),
+            max_tokens=80,
+        )
+        return text.strip() or sentence
+    except llm.LLMUnavailable:
+        return sentence
+
+
+@app.post("/score", tags=["matching"])
+def score(req: PairRequest) -> dict:
+    """Score a pair and return the component breakdown, F2 blueprint comparison,
+    and an F18 explanation. Stateless — no database needed."""
+    a, b = req.a.model_dump(), req.b.model_dump()
+    overall, comps = scoring.compatibility(a, b)
+    sentence, factors = scoring.explanation(a, b)
+    if req.phrase_with_llm:
+        sentence = _maybe_llm_phrasing(sentence, factors)
+    return {
+        "score": round(overall, 4),
+        "components": {k: round(v, 4) for k, v in comps.items()},
+        "blueprint_comparison": scoring.blueprint_comparison(a, b),
+        "explanation": sentence,
+        "factors": factors,
+    }
+
+
+@app.post("/explain", tags=["matching"])
+def explain(req: PairRequest) -> dict:
+    a, b = req.a.model_dump(), req.b.model_dump()
+    sentence, factors = scoring.explanation(a, b)
+    if req.phrase_with_llm:
+        sentence = _maybe_llm_phrasing(sentence, factors)
+    return {"explanation": sentence, "factors": factors}
+
+
+class EmbedRequest(BaseModel):
+    texts: List[str]
+
+
+@app.post("/embed", tags=["matching"])
+def embed(req: EmbedRequest) -> dict:
+    vectors, model = emb.embed_texts(req.texts)
+    return {"embeddings": vectors, "model": model, "dim": emb.DIM}
+
+
+class DailyMatchesRequest(BaseModel):
+    user_id: str
+    limit: int = 5
+
+
+@app.post("/daily-matches", tags=["matching"])
+def daily_matches(req: DailyMatchesRequest) -> dict:
+    """Run the daily pipeline for a user and return explainable cards.
+    Requires Supabase env (service role)."""
+    try:
+        import matching
+
+        cards = matching.daily_matches(req.user_id, limit=req.limit)
+        return {"matches": cards, "count": len(cards)}
+    except RuntimeError as e:
+        raise HTTPException(status_code=503, detail=str(e))
+
+
+class BackfillRequest(BaseModel):
+    limit: int = 500
+
+
+@app.post("/embed/backfill", tags=["matching"])
+def embed_backfill(req: BackfillRequest) -> dict:
+    """Embed profiles missing an embedding. Requires Supabase env."""
+    try:
+        import matching
+
+        return matching.backfill_embeddings(limit=req.limit)
+    except RuntimeError as e:
+        raise HTTPException(status_code=503, detail=str(e))
 
 
 if __name__ == "__main__":

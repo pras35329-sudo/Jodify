@@ -4,7 +4,44 @@ A running record of what's built, phase by phase. Updated at the end of each pha
 
 ---
 
-## Phase 4 — Seed data ✅ (in review)
+## Phase 5 — Matching engine v1 ✅ (in review)
+
+**Built**
+- Migration `0010`: `match_candidates()` (hard filters **in SQL** — mutual
+  gender/orientation, reciprocal age, timeline F5, kids F6, blocks, already-acted
+  — plus **pgvector** cosine ordering; SECURITY DEFINER to apply reciprocal
+  private-preference filters); `register_like()` / `register_pass()` with mutual
+  detection that creates the match + conversation.
+- **ML**:
+  - `scoring.py` — weighted compatibility (blueprint, values, personality,
+    interests, financial, conflict style, + optional semantic bio similarity),
+    component breakdown, F2 blueprint comparison, F18 explanation.
+    **Never uses religion/caste/skin tone.**
+  - `embeddings.py` — sentence-transformers (384-dim) with deterministic hashing
+    fallback so matching runs offline.
+  - `matching.py` + `db.py` — daily top-5 pipeline, persists `daily_suggestions`,
+    `backfill_embeddings`.
+  - Endpoints: `/score`, `/explain`, `/embed`, `/daily-matches`, `/embed/backfill`.
+  - **6 new tests** (16 total passing); `/score` + `/embed` smoke-tested.
+- **Web**:
+  - `/matches` (Today's Matches): explainable cards with % match, F18 reason,
+    F2 blueprint ✅/⚠️ comparison, interests, no-dowry badge.
+  - Like/pass via `register_like`/`register_pass` RPC; **"It's a match!"** on mutual.
+  - "quality over endless swiping" empty state; graceful ML-offline notice.
+  - Nav wired from `/account` and `/profile`. **Build passes (11 routes).**
+
+**How to run / test**
+- Apply `0010`. Seed + load users (Phase 4). `uvicorn main:app` in `services/ml`.
+- Embed once: `curl -XPOST localhost:8000/embed/backfill -d '{}'`.
+- Sign in → `/matches` → like/pass → mutual creates a match.
+- ML tests: `pytest`.
+
+**What's next:** Phase 6 — Matching engine v2 (reciprocal model, LightFM,
+fairness re-ranking, Gale–Shapley, evaluation notebooks).
+
+---
+
+## Phase 4 — Seed data ✅
 
 **Built** — new `services/ml/seed/` package (own `requirements-seed.txt`, not in the ML image):
 - `generate.py` — synthetic user generator (Faker `en_IN` + templates): genders,

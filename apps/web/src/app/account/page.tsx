@@ -68,9 +68,14 @@ export default async function AccountPage() {
           </div>
           <div className="flex flex-wrap gap-2">
             {profile?.onboarding_completed ? (
-              <Button asChild>
-                <Link href="/profile">My profile</Link>
-              </Button>
+              <>
+                <Button asChild>
+                  <Link href="/matches">Today&apos;s matches</Link>
+                </Button>
+                <Button asChild variant="outline">
+                  <Link href="/profile">My profile</Link>
+                </Button>
+              </>
             ) : (
               <Button asChild>
                 <Link href="/onboarding">Complete onboarding</Link>

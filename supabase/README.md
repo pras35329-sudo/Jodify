@@ -52,6 +52,9 @@ supabase db reset     # applies all migrations (+ seed.sql)
 - `0006` `blocks`, `reports`, `verifications`, `moderation_queue`
 - `0007` `family_links`, `couple_checkins`, `events`, `rsvps`, `survey_responses`
 - `0008` **Row Level Security** — enabled on every table, with policies
+- `0009` private `photos` storage bucket + owner-only storage RLS
+- `0010` matching RPCs: `match_candidates()` (hard filters + pgvector),
+  `register_like()` / `register_pass()` (mutual detection → match + conversation)
 
 ## Email OTP (6-digit code) login
 
