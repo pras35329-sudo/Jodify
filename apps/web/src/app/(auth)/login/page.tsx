@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -16,15 +17,17 @@ import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 
 /**
- * Passwordless magic-link login. We email a one-time sign-in link; clicking it
- * lands on /auth/confirm which exchanges the code for a session. This works with
- * Supabase's default email template (no custom SMTP needed).
+ * Email + password auth (no emails sent → no rate limits, works on mobile).
+ * A magic-link option is kept as a secondary path.
  */
 export default function LoginPage() {
+  const router = useRouter();
+  const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
-  const [sent, setSent] = useState(false);
+  const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   if (!isSupabaseConfigured) {
     return (
@@ -33,9 +36,7 @@ export default function LoginPage() {
           <CardHeader>
             <CardTitle>Supabase not configured</CardTitle>
             <CardDescription>
-              Add <code>NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
-              <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code> to{" "}
-              <code>apps/web/.env.local</code>, then restart the dev server.
+              Add the Supabase env vars to <code>apps/web/.env.local</code>.
             </CardDescription>
           </CardHeader>
         </Card>
@@ -43,8 +44,38 @@ export default function LoginPage() {
     );
   }
 
-  async function sendLink(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
+    setLoading(true);
+    setError(null);
+    setNotice(null);
+    const supabase = createClient();
+
+    if (mode === "signin") {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      setLoading(false);
+      if (error) return setError(error.message);
+      router.push("/account");
+      router.refresh();
+    } else {
+      const { data, error } = await supabase.auth.signUp({ email, password });
+      setLoading(false);
+      if (error) return setError(error.message);
+      if (data.session) {
+        router.push("/account");
+        router.refresh();
+      } else {
+        // "Confirm email" is on in Supabase → ask them to turn it off, or sign in.
+        setNotice(
+          "Account created. If sign-in doesn't work, turn off “Confirm email” in Supabase (Authentication → Sign In / Providers → Email), then sign in.",
+        );
+        setMode("signin");
+      }
+    }
+  }
+
+  async function magicLink() {
+    if (!email) return setError("Enter your email first.");
     setLoading(true);
     setError(null);
     const supabase = createClient();
@@ -57,7 +88,7 @@ export default function LoginPage() {
     });
     setLoading(false);
     if (error) return setError(error.message);
-    setSent(true);
+    setNotice(`We emailed a sign-in link to ${email} (if the mailer isn't rate-limited).`);
   }
 
   return (
@@ -66,49 +97,64 @@ export default function LoginPage() {
         <CardHeader>
           <CardTitle>Welcome to Jodify</CardTitle>
           <CardDescription>
-            {sent
-              ? `We sent a sign-in link to ${email}.`
-              : "Sign in or create an account with your email."}
+            {mode === "signin" ? "Sign in to your account." : "Create your account."}
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {sent ? (
-            <div className="space-y-4">
-              <p className="text-sm text-muted-foreground">
-                Check your inbox and click the <strong>sign-in link</strong> to
-                continue. You can close this tab afterwards.
-              </p>
-              <Button
-                variant="ghost"
-                className="w-full"
-                onClick={() => {
-                  setSent(false);
-                  setEmail("");
-                }}
-              >
-                Use a different email
-              </Button>
+          <form onSubmit={submit} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="email">Email</Label>
+              <Input
+                id="email"
+                type="email"
+                required
+                autoComplete="email"
+                placeholder="you@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
             </div>
-          ) : (
-            <form onSubmit={sendLink} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  required
-                  autoComplete="email"
-                  placeholder="you@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
-              </div>
-              <Button type="submit" className="w-full" disabled={loading}>
-                {loading ? "Sending…" : "Email me a sign-in link"}
-              </Button>
-            </form>
-          )}
+            <div className="space-y-2">
+              <Label htmlFor="password">Password</Label>
+              <Input
+                id="password"
+                type="password"
+                required
+                minLength={6}
+                autoComplete={mode === "signin" ? "current-password" : "new-password"}
+                placeholder="At least 6 characters"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </div>
+            <Button type="submit" className="w-full" disabled={loading}>
+              {loading ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}
+            </Button>
+          </form>
 
+          <div className="mt-4 flex items-center justify-between text-sm">
+            <button
+              type="button"
+              className="text-primary hover:underline"
+              onClick={() => {
+                setMode(mode === "signin" ? "signup" : "signin");
+                setError(null);
+                setNotice(null);
+              }}
+            >
+              {mode === "signin" ? "Create an account" : "I already have an account"}
+            </button>
+            <button
+              type="button"
+              className="text-muted-foreground hover:text-foreground"
+              onClick={magicLink}
+              disabled={loading}
+            >
+              Email me a link instead
+            </button>
+          </div>
+
+          {notice && <p className="mt-4 text-sm text-muted-foreground">{notice}</p>}
           {error && <p className="mt-4 text-sm text-destructive">{error}</p>}
         </CardContent>
       </Card>
