@@ -55,6 +55,9 @@ supabase db reset     # applies all migrations (+ seed.sql)
 - `0009` private `photos` storage bucket + owner-only storage RLS
 - `0010` matching RPCs: `match_candidates()` (hard filters + pgvector),
   `register_like()` / `register_pass()` (mutual detection → match + conversation)
+- `0011` chat: enables Realtime on `messages`/`conversations`; `user_metrics`
+  (private responsiveness, F10); triggers for responsiveness + the 5-open-chats
+  limit (F9)
 
 ## Email OTP (6-digit code) login
 

@@ -35,9 +35,14 @@ export default async function MatchesPage() {
               A small, curated set — each with a reason you matched.
             </p>
           </div>
-          <Button asChild variant="outline" size="sm">
-            <Link href="/profile">My profile</Link>
-          </Button>
+          <div className="flex gap-2">
+            <Button asChild variant="outline" size="sm">
+              <Link href="/chats">Chats</Link>
+            </Button>
+            <Button asChild variant="outline" size="sm">
+              <Link href="/profile">My profile</Link>
+            </Button>
+          </div>
         </div>
         <MatchesClient />
       </div>

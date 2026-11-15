@@ -1,6 +1,7 @@
 "use client";
 
 import { HeartHandshake, Sparkles } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { MatchCard, type MatchCardData } from "@/components/matches/match-card";
@@ -67,9 +68,14 @@ export function MatchesClient() {
             <Sparkles className="h-5 w-5 text-primary" />
             <span className="font-medium">It&apos;s a match with {matchedName}!</span>
           </div>
-          <Button size="sm" variant="ghost" onClick={() => setMatchedName(null)}>
-            Dismiss
-          </Button>
+          <div className="flex gap-2">
+            <Button asChild size="sm">
+              <Link href="/chats">Open chats</Link>
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setMatchedName(null)}>
+              Dismiss
+            </Button>
+          </div>
         </div>
       )}
 

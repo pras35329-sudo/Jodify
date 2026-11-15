@@ -175,6 +175,25 @@ def daily_matches(req: DailyMatchesRequest) -> dict:
         raise HTTPException(status_code=503, detail=str(e))
 
 
+class ConversationPromptsRequest(BaseModel):
+    stage: str = "light"
+    shared_interests: List[str] = Field(default_factory=list)
+    name_a: Optional[str] = None
+    name_b: Optional[str] = None
+    use_llm: bool = True
+
+
+@app.post("/conversation/prompts", tags=["chat"])
+def conversation_prompts(req: ConversationPromptsRequest) -> dict:
+    """Guided conversation starters for a stage (F11)."""
+    import conversation
+
+    prompts, source = conversation.generate_prompts(
+        req.stage, req.shared_interests, req.name_a, req.name_b, use_llm=req.use_llm
+    )
+    return {"prompts": prompts, "source": source, "stage": req.stage}
+
+
 class BackfillRequest(BaseModel):
     limit: int = 500
 

@@ -4,7 +4,37 @@ A running record of what's built, phase by phase. Updated at the end of each pha
 
 ---
 
-## Phase 6 — Matching engine v2 (ML) ✅ (in review)
+## Phase 7 — Chat & conversation features ✅ (in review)
+
+**Built**
+- Migration `0011`: Realtime enabled on `messages`/`conversations`; `user_metrics`
+  table (private **responsiveness score**, owner-only RLS); AFTER-insert trigger
+  that folds reply latency into an EMA responsiveness (F10); BEFORE-insert trigger
+  enforcing **≤5 open conversations** (F9).
+- **ML**: `conversation.py` — guided-stage prompt generator (Light→Values→Future,
+  with a "36 Questions" subset in Values), LLM + deterministic fallback;
+  `POST /conversation/prompts`. **4 new tests** (30 total passing).
+- **Web**:
+  - `/chats` conversation list (last message, stage badge, 5-open-chats notice).
+  - `/chats/[id]` realtime room (Supabase Realtime subscription on messages +
+    conversation updates), message composer.
+  - Guided **stage stepper** (F11) with one-tap "Suggest a prompt" (AI, via proxy).
+  - **Polite closure** (F10): one-tap respectful goodbye templates that post a
+    final message and close the conversation.
+  - `/api/conversation/prompts` proxy (auth-gated, local fallback); nav wired from
+    matches/account/profile and the "It's a match!" banner.
+  - **Build passes (13 routes incl. API).**
+
+**How to run / test**
+- Apply `0011` (Realtime + triggers). `uvicorn main:app` in `services/ml`.
+- Two accounts that mutually like → a chat opens; messages appear in realtime.
+- ML tests: `pytest`.
+
+**What's next:** Phase 8 — Trust & safety.
+
+---
+
+## Phase 6 — Matching engine v2 (ML) ✅
 
 **Built** (all pure modules unit-tested; trained + evaluated on the seed data):
 - `reciprocal.py` — reciprocal like-model (scikit-learn LogisticRegression on

@@ -73,6 +73,9 @@ export default async function AccountPage() {
                   <Link href="/matches">Today&apos;s matches</Link>
                 </Button>
                 <Button asChild variant="outline">
+                  <Link href="/chats">Chats</Link>
+                </Button>
+                <Button asChild variant="outline">
                   <Link href="/profile">My profile</Link>
                 </Button>
               </>

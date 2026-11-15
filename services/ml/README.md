@@ -33,6 +33,7 @@ Live now:
 - `POST /embed` — embed text(s) → 384-dim
 - `POST /daily-matches` — run the daily pipeline for a user *(needs Supabase env)*
 - `POST /embed/backfill` — embed profiles missing an embedding *(needs Supabase env)*
+- `POST /conversation/prompts` — guided conversation starters by stage (F11)
 
 Roadmap (CLAUDE §5.3): `/simulate-future`, `/moderate/text`, `/moderate/image`,
 `/verify/face`, `/fraud/score`, `/research/cluster`, `/research/topics`.
