@@ -4,7 +4,29 @@ A running record of what's built, phase by phase. Updated at the end of each pha
 
 ---
 
-## Phase 12 — Marriage Attitudes Lab ✅ (in review)
+## Phase 13 — Polish & deploy ✅ (in review)
+
+**Built**
+- **Dark mode**: theme toggle + no-flash init script (respects saved/system theme);
+  available on the landing page and the account hub.
+- **Story landing** (`/`): Problem → Causes → **How Jodify helps**, each barrier
+  mapped to its feature codes; principles; footer links. No fabricated statistics.
+- **`/rights`**: LGBTQ+ legal options in India (joint accounts, nominees, wills,
+  POA, live-in) with a clear "not legal advice" disclaimer.
+- **Docs**: `docs/DEPLOY.md` (Vercel + HF Spaces + Supabase, all free; demo-admin
+  SQL) and `docs/viva-notes.md` (every algorithm in plain language with the numbers).
+- A11y/responsive: semantic headings, aria-labels on icon buttons, focus rings,
+  mobile-first layouts throughout. **Build passes (26 routes).**
+
+**How to run / test**
+- `npm run dev`; toggle dark mode from the landing/account; visit `/rights`, `/survey`.
+- Deploy per `docs/DEPLOY.md`; set a demo admin with the SQL snippet there.
+
+**Project complete — all 13 phases done.**
+
+---
+
+## Phase 12 — Marriage Attitudes Lab ✅
 
 **Built**
 - **ML** `research.py`: ~20-item Likert survey, synthetic survey generator,

@@ -1,0 +1,148 @@
+# Jodify — Viva notes (every algorithm in plain language)
+
+A cheat-sheet for explaining each algorithm: **what it does, why this choice
+(all free), how it works, and the honest caveats.** Numbers are from the runs on
+the synthetic seed data (3,000 users, ~118k interactions, 400 survey responses).
+
+---
+
+## 1. Profile embeddings
+- **What:** turn a profile's bio + interests + values into a 384-number vector so
+  we can measure "semantic" similarity.
+- **How:** `sentence-transformers` (`all-MiniLM-L6-v2`) → stored in Postgres
+  `pgvector(384)`; similarity = cosine distance (`<=>`). A deterministic hashing
+  fallback keeps it running with no heavy install.
+- **Why:** free, small, runs on CPU; pgvector does nearest-neighbour search in SQL.
+- **Caveat:** the fallback isn't semantic — install the real model for the demo.
+
+## 2. Hard filters (candidate generation) — `match_candidates()` in SQL
+- **What:** cut the pool to people you *could* match with before any ML.
+- **How:** one SQL function (SECURITY DEFINER so it can read both sides' private
+  preferences) applies: **mutual** gender/orientation, reciprocal age range,
+  timeline (never pair "marriage-urgent" with "just exploring"), kids
+  dealbreaker, blocks, and "not already acted on"; then orders by pgvector cosine.
+- **Why:** filtering in SQL is fast and uses the index; keeps ML focused on ranking.
+
+## 3. Compatibility score (content model)
+- **What:** a 0–1 score for a pair from structured answers.
+- **How:** weighted sum of Blueprint alignment, values/interests overlap (Jaccard),
+  Big-Five similarity, financial fit, conflict-style fit, and semantic bio
+  similarity. If embeddings are missing, that term drops and the rest renormalise.
+- **Fairness:** religion, caste and skin tone are **never** inputs.
+
+## 4. Reciprocal "likes" model — `reciprocal.py`
+- **What:** predict P(A likes B), then combine both directions.
+- **How:** a **Logistic Regression** on pairwise features (the compatibility
+  components + age gap + same-city + the target's popularity). The two-way score is
+  the **harmonic mean** of P(A→B) and P(B→A): `2pq/(p+q)`.
+- **Why harmonic mean:** it collapses toward 0 if either side is unlikely — so we
+  only surface *mutually* promising matches, not one-sided crushes.
+- **Why Logistic Regression:** free, fast, and the coefficients are readable
+  (popularity and Blueprint alignment dominated). Trained ROC-AUC ≈ 0.66 on noisy
+  simulated data — modest, as expected.
+
+## 5. Collaborative filtering — `cf.py`
+- **What:** "people who liked who you liked…" — taste from behaviour, not answers.
+- **How:** matrix factorisation. LightFM (WARP) if installed; otherwise a
+  **TruncatedSVD** on the like matrix gives latent user/item vectors; score = dot.
+- **Caveat:** weak alone on sparse *simulated* likes; it contributes inside the
+  hybrid and would help more with denser real data.
+
+## 6. Hybrid ranking
+- **What:** the final relevance = `0.50·compatibility + 0.35·reciprocal + 0.15·CF`
+  (renormalised to whatever signals are available).
+- **Evidence:** on held-out data the hybrid had the best NDCG@5 (0.602 vs random
+  0.494); each signal beat random, CF was weakest alone.
+
+## 7. Fairness re-ranking — `fairness.py`
+- **MMR (diversity):** greedily pick items that are relevant *and* different from
+  what's already picked (`λ·relevance − (1−λ)·similarity`), so you don't see five
+  near-identical profiles.
+- **Exposure fairness:** divide relevance by `1 + strength·(times already shown)`
+  so popular profiles don't crowd out the long tail.
+- **Gini coefficient:** 0 = everyone seen equally, 1 = all exposure on a few. In
+  the notebook, re-ranking cut exposure Gini **0.356 → 0.111**.
+
+## 8. Gale–Shapley stable matching — `gale_shapley.py`
+- **What:** form the daily batch so there are **no blocking pairs** (no two people
+  who'd both rather be with each other than their assigned match).
+- **How:** deferred acceptance — proposers propose down their list; acceptors hold
+  the best offer so far. `is_stable()` verifies zero blocking pairs (checked in the
+  notebook).
+- **Why:** classic, provably stable, and explainable.
+
+## 9. Explainable match cards (F18)
+- **What:** every match shows *why*.
+- **How:** we rank the contributing factors (shared city/interests, aligned
+  Blueprint fields, temperament, conflict fit) and phrase them in one sentence.
+  SHAP on the reciprocal model + an LLM for nicer wording are the upgrade path; the
+  deterministic version always works.
+
+## 10. Anti-dowry classifier (F3) — `dowry.py`
+- **What:** flag dowry/gift demands in chat (English + Hinglish).
+- **How:** **TF-IDF character n-grams** (`char_wb`, 2–5) + Logistic Regression.
+  Char n-grams catch Hinglish spelling variants ("dahej", "dahejj") without a
+  transformer. A keyword rule is the always-on fallback, with a **negation guard**
+  so "I support a no-dowry wedding" is *not* flagged.
+- **Numbers:** F1 = 1.0 on the **synthetic** set (cleanly separable — optimistic).
+  Real data + an IndicBERT/MuRIL fine-tune is the honest next step.
+
+## 11. Scam & toxicity
+- **Scam:** transparent regex rules (money/UPI/crypto/gift-card/off-platform);
+  two signals together score higher.
+- **Toxicity:** Detoxify if installed, else a small lexicon. Flagged messages warn
+  the recipient (with the Dowry Prohibition Act, 1961 info for dowry) and go to the
+  admin queue.
+
+## 12. Fake-profile detection (F13) — `fraud.py`
+- **What:** score how anomalous a profile+behaviour is.
+- **How:** **IsolationForest** (unsupervised) on simple features: profile
+  completeness + behavioural ratios (e.g. likes *everyone*, no reciprocity).
+- **Numbers:** ROC-AUC ≈ 0.999 vs synthetic fakes (extreme by construction).
+
+## 13. Interest clustering + event recs (F14) — `clustering.py`, `events_reco.py`
+- **What:** group users by taste; recommend meetups.
+- **How:** **KMeans** on multi-hot interest vectors, k chosen by **silhouette**.
+  Events are ranked by city match + shared interests with attendees + the share of
+  attendees in your cluster.
+
+## 14. Persona clustering (F7 research) — `research.py`
+- **What:** cluster survey responses into hesitancy personas.
+- **How:** KMeans on 11 dimension-scores; **k via elbow + silhouette** (picked
+  k=7); each cluster is labelled by its dominant dimensions and mapped to the
+  Jodify features that address it (e.g. *Financially not ready* → F4/F5).
+- **Honesty check:** on synthetic data with known personas, **Adjusted Rand Index
+  ≈ 0.83** — clustering recovers the latent structure well.
+
+## 15. Topic modelling (F7 research)
+- **What:** top themes in a free-text corpus about marriage attitudes.
+- **How:** BERTopic if installed, else **LDA** (CountVectorizer + Latent Dirichlet
+  Allocation). LDA produced coherent topics (finance, family/career, freedom,
+  burnout) on a synthetic corpus.
+
+## 16. Future Together Simulator (F1) — `simulator.py`
+- **What:** an honest preview of life together.
+- **How:** friction points, strengths, and 3 discussion questions are computed
+  **deterministically** from both people's Blueprint + financial + conflict answers
+  (so it never invents agreement); an LLM adds a narrative "month", with a template
+  fallback. Labelled "a conversation starter, not a prediction."
+
+## 17. Responsiveness & conversation limits
+- **Responsiveness (F10):** a DB trigger turns each reply's latency into a 0–1
+  score and keeps an exponential moving average — private, used in ranking only.
+- **5-open-chats (F9):** a DB trigger blocks opening a 6th active conversation.
+
+## 18. Provider-agnostic LLM wrapper — `llm.py`
+- One `generate()` switches between **Gemini / Groq / Ollama** by `LLM_PROVIDER`.
+  Every LLM feature has a deterministic fallback, so the app works fully offline.
+
+---
+
+### Evaluation vocabulary (one line each)
+- **Precision@K / Recall@K:** of the top-K, how many were liked / of all liked, how
+  many surfaced.
+- **NDCG@K:** rank-aware quality — rewards putting liked profiles higher.
+- **Reciprocal hit rate:** share of the top-K that became a mutual match.
+- **ROC-AUC:** probability the model ranks a real positive above a real negative.
+- **Silhouette / Adjusted Rand Index:** cluster tightness / agreement with known labels.
+- **Gini:** inequality of exposure across profiles.

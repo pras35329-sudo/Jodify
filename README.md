@@ -65,7 +65,11 @@ Created in **Phase 2**. See [`supabase/README.md`](supabase/README.md).
 ## Build phases
 
 Built phase by phase — see [`docs/PROGRESS.md`](docs/PROGRESS.md) for status and
-`CLAUDE.md` §9 for the full roadmap. **Current: Phase 1 — Foundation.**
+`CLAUDE.md` §9 for the full roadmap. **All 13 phases complete.**
+
+- Deployment: [`docs/DEPLOY.md`](docs/DEPLOY.md) (Vercel + HF Spaces + Supabase, all free)
+- Algorithm explanations for the viva: [`docs/viva-notes.md`](docs/viva-notes.md)
+- Evaluation notebooks: [`notebooks/`](notebooks/)
 
 ## Ethics & non-goals
 

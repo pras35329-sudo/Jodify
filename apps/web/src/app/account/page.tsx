@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { SignOutButton } from "@/components/sign-out-button";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -51,9 +52,12 @@ export default async function AccountPage() {
   return (
     <Shell>
       <Card className="w-full max-w-md">
-        <CardHeader>
-          <CardTitle>You&apos;re signed in</CardTitle>
-          <CardDescription>{user.email}</CardDescription>
+        <CardHeader className="flex-row items-start justify-between space-y-0">
+          <div className="space-y-1.5">
+            <CardTitle>You&apos;re signed in</CardTitle>
+            <CardDescription>{user.email}</CardDescription>
+          </div>
+          <ThemeToggle />
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="rounded-lg border bg-secondary/30 p-4 text-sm">
