@@ -4,7 +4,45 @@ A running record of what's built, phase by phase. Updated at the end of each pha
 
 ---
 
-## Phase 7 — Chat & conversation features ✅ (in review)
+## Phase 8 — Trust & safety ✅ (in review)
+
+**Built** (classical-ML cores runnable/tested; heavy models optional + lazy):
+- **ML**:
+  - `dowry.py` (F3) — synthetic EN+Hinglish dataset → TF-IDF(char n-grams) +
+    LogisticRegression; keyword fallback with an anti-dowry negation guard.
+  - `moderation.py` — scam regex rules + toxicity (Detoxify if installed, else
+    lexicon) + dowry → combined verdict; `POST /moderate/text`.
+  - `fraud.py` (F13) — IsolationForest anomaly detector; `POST /fraud/score`.
+  - `imagemod.py` / `faceverify.py` — NudeNet / DeepFace optional, graceful
+    `available:false`; `POST /moderate/image`, `POST /verify/face`.
+  - `train.py` now also trains dowry + fraud → `models/`.
+  - **10 new tests** (39 total). Trained: dowry F1=1.00 (synthetic), fake-profile
+    ROC-AUC 0.999.
+  - `notebooks/02_safety_evaluation.ipynb` — **executed**; dowry P/R/F1 + confusion,
+    fraud ROC-AUC 0.99 + score distributions.
+- **Web**:
+  - `/api/chat/send` routes messages **through moderation** before insert; flagged
+    messages are stored flagged and enqueued (service-role) for admin review.
+  - Chat shows the recipient a **private warning** with a **Dowry Prohibition Act,
+    1961** info card (F3), plus **Report** and **Block**.
+  - `/admin/moderation` queue (role-gated) with dismiss / action / escalate.
+  - Verified badge display on the profile.
+  - Server-only admin Supabase client; **build passes (15 routes).**
+
+**How to run / test**
+- `python services/ml/train.py` (trains dowry + fraud too); `pytest`.
+- Send a dowry/scam message in chat → recipient sees the warning; it appears in
+  `/admin/moderation` (set your `role` to `admin` in Supabase).
+
+**Notes:** dowry/fraud datasets are synthetic, so metrics are optimistic (honest
+caveat in the notebook); IndicBERT/MuRIL fine-tune and real NudeNet/DeepFace are
+drop-in upgrades.
+
+**What's next:** Phase 9 — Signature AI features.
+
+---
+
+## Phase 7 — Chat & conversation features ✅
 
 **Built**
 - Migration `0011`: Realtime enabled on `messages`/`conversations`; `user_metrics`

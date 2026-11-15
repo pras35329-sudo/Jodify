@@ -51,7 +51,7 @@ export default function Home() {
         </Button>
 
         <p className="rounded-lg border bg-card px-4 py-2 text-sm text-muted-foreground">
-          ✅ Phase 7 — Realtime chat &amp; guided conversations.
+          ✅ Phase 8 — Trust &amp; safety (anti-dowry, scam, moderation).
         </p>
       </div>
     </main>

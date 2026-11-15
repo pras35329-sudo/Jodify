@@ -60,6 +60,14 @@ export default async function ProfilePage() {
       .order("position"),
   ]);
 
+  const { data: verified } = await supabase
+    .from("verifications")
+    .select("id")
+    .eq("user_id", user.id)
+    .eq("status", "verified")
+    .limit(1)
+    .maybeSingle();
+
   const signed = await Promise.all(
     (photos ?? []).map(async (ph) => {
       const { data } = await supabase.storage
@@ -141,6 +149,11 @@ export default async function ProfilePage() {
                     <span className="ml-2 font-normal text-muted-foreground">{a}</span>
                   )}
                 </h2>
+                {verified && (
+                  <Badge variant="success">
+                    <BadgeCheck className="mr-1 h-3.5 w-3.5" /> Verified
+                  </Badge>
+                )}
                 {p.no_dowry_pledge && <Badge variant="success">No-dowry pledge</Badge>}
               </div>
               <p className="text-sm text-muted-foreground">
@@ -203,7 +216,9 @@ export default async function ProfilePage() {
         <Card>
           <CardContent className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
             <BadgeCheck className="h-4 w-4" />
-            Selfie verification comes in Phase 8.
+            {verified
+              ? "Your selfie is verified."
+              : "Selfie verification (DeepFace) grants a Verified badge — available via the ML service when the model is installed."}
           </CardContent>
         </Card>
       </div>

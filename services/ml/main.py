@@ -194,6 +194,69 @@ def conversation_prompts(req: ConversationPromptsRequest) -> dict:
     return {"prompts": prompts, "source": source, "stage": req.stage}
 
 
+# ---------------------------------------------------------------------------
+# Trust & safety (Phase 8)
+# ---------------------------------------------------------------------------
+class TextModerationRequest(BaseModel):
+    text: str
+
+
+@app.post("/moderate/text", tags=["safety"])
+def moderate_text(req: TextModerationRequest) -> dict:
+    """Toxicity + scam + anti-dowry (F3) verdict for a chat message."""
+    import moderation
+
+    return moderation.moderate_text(req.text)
+
+
+class ImageModerationRequest(BaseModel):
+    image_base64: str
+
+
+@app.post("/moderate/image", tags=["safety"])
+def moderate_image(req: ImageModerationRequest) -> dict:
+    """NSFW check (NudeNet if installed, else available=false)."""
+    import imagemod
+
+    return imagemod.check_nsfw(req.image_base64)
+
+
+class FaceVerifyRequest(BaseModel):
+    selfie_base64: str
+    profile_base64: str
+
+
+@app.post("/verify/face", tags=["safety"])
+def verify_face(req: FaceVerifyRequest) -> dict:
+    """Selfie vs profile photo (DeepFace if installed, else available=false)."""
+    import faceverify
+
+    return faceverify.verify(req.selfie_base64, req.profile_base64)
+
+
+class FraudRequest(BaseModel):
+    bio_len: int = 0
+    n_interests: int = 0
+    age: int = 0
+    likes_sent: int = 0
+    passes_sent: int = 0
+    mutual: int = 0
+
+
+@app.post("/fraud/score", tags=["safety"])
+def fraud_score(req: FraudRequest) -> dict:
+    """Fake-profile anomaly score (IsolationForest). Needs a trained model."""
+    import os
+
+    import fraud
+
+    path = os.path.join(os.path.dirname(__file__), "models", "fraud.joblib")
+    if not os.path.exists(path):
+        return {"available": False, "reason": "fraud model not trained"}
+    model = fraud.FraudModel.load(path)
+    return model.score(fraud.features_from(req.model_dump()))
+
+
 class BackfillRequest(BaseModel):
     limit: int = 500
 

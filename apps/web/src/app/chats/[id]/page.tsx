@@ -36,7 +36,7 @@ export default async function ChatPage({ params }: { params: { id: string } }) {
       .single(),
     supabase
       .from("messages")
-      .select("id, sender_id, body, created_at")
+      .select("id, sender_id, body, created_at, flagged, flagged_label")
       .eq("conversation_id", params.id)
       .order("created_at")
       .limit(300),

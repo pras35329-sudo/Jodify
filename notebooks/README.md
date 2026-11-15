@@ -21,5 +21,9 @@ jupyter notebook
   Gale–Shapley stable-matching check. Models are retrained in-notebook on a
   train split so the test interactions stay unseen (no leakage).
 
-More notebooks (classifiers, fake-profile ROC-AUC, clustering) arrive with
-Phases 8 and 12.
+- **02_safety_evaluation.ipynb** — Phase 8. Anti-dowry classifier (F3)
+  precision/recall/F1 + confusion matrix with English + Hinglish examples;
+  fake-profile detector (F13) ROC-AUC + anomaly-score distribution. Datasets are
+  synthetic, so the numbers are optimistic — they verify the pipeline is wired.
+
+More notebooks (clustering, topics) arrive with Phase 12.

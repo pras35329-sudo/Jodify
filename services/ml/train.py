@@ -16,6 +16,8 @@ from pathlib import Path
 from typing import Dict, List, Tuple
 
 import cf as cf_mod
+import dowry
+import fraud
 import reciprocal as rec
 
 DEFAULT_DATA = Path(__file__).resolve().parents[2] / "data" / "processed"
@@ -38,6 +40,7 @@ def _load_users(path: Path) -> Dict[str, dict]:
                 "financial": u.get("financial", {}),
                 "conflict": u.get("conflict", {}),
                 "blueprint": u.get("blueprint", {}),
+                "bio": u.get("bio", ""),
                 "bio_embedding": None,
             }
     return users
@@ -96,6 +99,29 @@ def main() -> None:
     cfm = cf_mod.CFModel().fit(interactions, replies)
     cfm.save(str(out / "cf.joblib"))
     print(f"CF model backend: {cfm.backend}, users indexed: {len(cfm.user_index)}")
+
+    # --- Anti-dowry classifier (F3) ---
+    from sklearn.metrics import precision_recall_fscore_support
+
+    dtexts, dlabels = dowry.build_dataset()
+    dXtr, dXte, dytr, dyte = train_test_split(
+        dtexts, dlabels, test_size=0.25, random_state=42, stratify=dlabels)
+    dmodel = dowry.DowryClassifier().fit(dXtr, dytr)
+    dpred = dmodel.pipeline.predict(dXte)
+    p, r, f1, _ = precision_recall_fscore_support(dyte, dpred, average="binary", zero_division=0)
+    dmodel.save(str(out / "dowry.joblib"))
+    print(f"Dowry classifier: P={p:.3f} R={r:.3f} F1={f1:.3f}  (dataset n={len(dtexts)})")
+
+    # --- Fake-profile detector (F13) ---
+    rows, _ids = fraud.seed_feature_rows(users, interactions)
+    fmodel = fraud.FraudModel().fit(rows)
+    fmodel.save(str(out / "fraud.joblib"))
+    fakes = fraud.make_synthetic_fakes(300)
+    scores = ([fmodel.score(x)["anomaly_score"] for x in rows]
+              + [fmodel.score(x)["anomaly_score"] for x in fakes])
+    labels = [0] * len(rows) + [1] * len(fakes)
+    print(f"Fake-profile detector: ROC-AUC vs synthetic fakes = {roc_auc_score(labels, scores):.3f}")
+
     print(f"Saved models to {out}")
 
 

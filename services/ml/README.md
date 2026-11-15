@@ -34,6 +34,10 @@ Live now:
 - `POST /daily-matches` — run the daily pipeline for a user *(needs Supabase env)*
 - `POST /embed/backfill` — embed profiles missing an embedding *(needs Supabase env)*
 - `POST /conversation/prompts` — guided conversation starters by stage (F11)
+- `POST /moderate/text` — toxicity + scam + anti-dowry (F3)
+- `POST /moderate/image` — NSFW (NudeNet if installed, else available=false)
+- `POST /verify/face` — selfie vs profile (DeepFace if installed)
+- `POST /fraud/score` — fake-profile anomaly (IsolationForest; needs trained model)
 
 Roadmap (CLAUDE §5.3): `/simulate-future`, `/moderate/text`, `/moderate/image`,
 `/verify/face`, `/fraud/score`, `/research/cluster`, `/research/topics`.

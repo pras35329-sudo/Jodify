@@ -1,12 +1,14 @@
 "use client";
 
-import { Lightbulb, Send, Sparkles } from "lucide-react";
+import { Flag, Lightbulb, Send, ShieldAlert, ShieldX } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
+import { DOWRY_ACT_INFO, WARNING_COPY, reasonForLabel } from "@/lib/safety";
 import { cn } from "@/lib/utils";
 import {
   GOODBYE_TEMPLATES,
@@ -22,6 +24,8 @@ type Message = {
   sender_id: string;
   body: string;
   created_at: string;
+  flagged?: boolean;
+  flagged_label?: string | null;
 };
 
 export function ChatRoom({
@@ -42,7 +46,9 @@ export function ChatRoom({
   initialMessages: Message[];
 }) {
   const supabase = createClient();
+  const router = useRouter();
   const [messages, setMessages] = useState<Message[]>(initialMessages);
+  const [reported, setReported] = useState<Set<string>>(new Set());
   const [stage, setStage] = useState<Stage>(initialStage);
   const [status, setStatus] = useState(initialStatus);
   const [draft, setDraft] = useState("");
@@ -98,18 +104,42 @@ export function ChatRoom({
     const body = text.trim();
     if (!body || closed) return;
     setError(null);
-    const { data, error } = await supabase
-      .from("messages")
-      .insert({ conversation_id: conversationId, sender_id: meId, body })
-      .select()
-      .single();
-    if (error) {
-      // Likely the F9 "5 open conversations" limit.
-      setError(error.message);
+    // Route through moderation (F3/F13).
+    const res = await fetch("/api/chat/send", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ conversation_id: conversationId, body }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setError(data.error ?? "Could not send message."); // e.g. 5-open-chats limit
       return;
     }
-    if (data) addMessage(data as Message);
+    if (data.message) addMessage(data.message as Message);
     setDraft("");
+  }
+
+  async function report(m: Message) {
+    const reason = reasonForLabel(m.flagged_label ?? "other");
+    const { error } = await supabase.from("reports").insert({
+      reporter_id: meId,
+      reported_user_id: other.id,
+      message_id: m.id,
+      reason,
+    });
+    if (!error) setReported((prev) => new Set(prev).add(m.id));
+  }
+
+  async function block() {
+    if (!confirm(`Block ${other.display_name ?? "this person"}? They won't be able to reach you.`))
+      return;
+    await supabase.from("blocks").insert({ blocker_id: meId, blocked_id: other.id });
+    await supabase
+      .from("conversations")
+      .update({ status: "closed", closed_by: meId, closed_reason: "blocked" })
+      .eq("id", conversationId);
+    router.push("/chats");
+    router.refresh();
   }
 
   async function advanceStage() {
@@ -164,9 +194,14 @@ export function ChatRoom({
             <p className="text-xs text-muted-foreground">{STAGE_BLURB[stage]}</p>
           </div>
         </div>
-        <Link href="/chats" className="text-sm text-muted-foreground hover:text-foreground">
-          All chats
-        </Link>
+        <div className="flex items-center gap-1">
+          <Button variant="ghost" size="sm" onClick={block} title="Block">
+            <ShieldX className="h-4 w-4" />
+          </Button>
+          <Link href="/chats" className="text-sm text-muted-foreground hover:text-foreground">
+            All chats
+          </Link>
+        </div>
       </div>
 
       {/* Stage stepper (F11) */}
@@ -193,18 +228,47 @@ export function ChatRoom({
         )}
         {messages.map((m) => {
           const mine = m.sender_id === meId;
+          const warn =
+            m.flagged && !mine && m.flagged_label
+              ? WARNING_COPY[m.flagged_label] ?? WARNING_COPY.toxicity
+              : null;
           return (
-            <div key={m.id} className={cn("flex", mine ? "justify-end" : "justify-start")}>
-              <div
-                className={cn(
-                  "max-w-[75%] rounded-2xl px-3.5 py-2 text-sm",
-                  mine
-                    ? "rounded-br-sm bg-primary text-primary-foreground"
-                    : "rounded-bl-sm bg-secondary",
-                )}
-              >
-                {m.body}
+            <div key={m.id} className="space-y-1">
+              <div className={cn("flex", mine ? "justify-end" : "justify-start")}>
+                <div
+                  className={cn(
+                    "max-w-[75%] rounded-2xl px-3.5 py-2 text-sm",
+                    mine
+                      ? "rounded-br-sm bg-primary text-primary-foreground"
+                      : "rounded-bl-sm bg-secondary",
+                  )}
+                >
+                  {m.body}
+                </div>
               </div>
+
+              {/* F3 / F13 — private warning to the recipient */}
+              {warn && (
+                <div className="mr-auto max-w-[85%] rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+                  <div className="flex items-center gap-1.5 font-medium text-amber-700 dark:text-amber-300">
+                    <ShieldAlert className="h-4 w-4" />
+                    {warn.title}
+                  </div>
+                  <p className="mt-1 text-muted-foreground">{warn.body}</p>
+                  {m.flagged_label === "dowry" && (
+                    <p className="mt-1 text-xs text-muted-foreground">{DOWRY_ACT_INFO}</p>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => report(m)}
+                    disabled={reported.has(m.id)}
+                    className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-destructive disabled:opacity-60"
+                  >
+                    <Flag className="h-3.5 w-3.5" />
+                    {reported.has(m.id) ? "Reported" : "Report this"}
+                  </button>
+                </div>
+              )}
             </div>
           );
         })}
