@@ -90,6 +90,9 @@ export default async function AccountPage() {
                 <Button asChild variant="outline">
                   <Link href="/events">Meetups</Link>
                 </Button>
+                <Button asChild variant="outline">
+                  <Link href="/research">Research Lab</Link>
+                </Button>
               </>
             ) : (
               <Button asChild>

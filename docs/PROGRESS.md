@@ -4,7 +4,37 @@ A running record of what's built, phase by phase. Updated at the end of each pha
 
 ---
 
-## Phase 11 — Community meetups ✅ (in review)
+## Phase 12 — Marriage Attitudes Lab ✅ (in review)
+
+**Built**
+- **ML** `research.py`: ~20-item Likert survey, synthetic survey generator,
+  **KMeans persona clustering** (k via silhouette → 7 labelled personas, each
+  mapped to the features that address it), **topic modelling** (BERTopic if
+  installed, else sklearn LDA). Endpoints `/research/questions`,
+  `/research/cluster`, `/research/topics`. **4 new tests** (51 total).
+- **Seed**: `seed.run generate` now also writes `seed_survey.jsonl`; the Supabase
+  loader inserts survey responses.
+- **Web**:
+  - Public, no-account **`/survey`** (consent + 20 Likert items + demographics) →
+    `survey_responses` (anon insert, RLS requires consent). Shareable link; also
+    linked from the landing page.
+  - **`/research`** dashboard — demographics bar charts, **persona distribution**
+    (KMeans via ML), and **persona → feature** mapping cards. Reads survey data via
+    the service role (admin-only RLS).
+  - **Build passes (25 routes).**
+- `notebooks/03_research_lab.ipynb` — **executed**: elbow + silhouette (best k=7),
+  **ARI 0.831** persona recovery, coherent LDA topics.
+
+**How to run / test**
+- Share `/survey` (works with no account) or load synthetic via the seed loader.
+- `/research` (needs the web service-role key) shows personas + charts.
+- ML tests: `pytest`.
+
+**What's next:** Phase 13 — Polish & deploy.
+
+---
+
+## Phase 11 — Community meetups ✅
 
 **Built**
 - Migration `0013`: capacity-aware `rsvp_to_event()` (going → waitlist when full)

@@ -70,7 +70,28 @@ def load(data_dir: str | Path, limit: int = 200, interactions_limit: int = 5000)
 
     print(f"Linked {len(seed_to_uid)} users. Loading interactions…")
     _load_interactions(sb, data_dir, seed_to_uid, interactions_limit)
+    _load_survey(sb, data_dir)
     print("Done.")
+
+
+def _load_survey(sb, data_dir: Path) -> None:
+    path = data_dir / "seed_survey.jsonl"
+    if not path.exists():
+        return
+    rows = []
+    with path.open(encoding="utf-8") as f:
+        for line in f:
+            s = json.loads(line)
+            rows.append({
+                "consent": True,
+                "answers": s["answers"],
+                "age_group": s["age_group"],
+                "gender": s["gender"],
+                "city_tier": s["city_tier"],
+            })
+    for i in range(0, len(rows), 500):
+        sb.table("survey_responses").insert(rows[i : i + 500]).execute()
+    print(f"  inserted {len(rows)} survey responses")
 
 
 def _fill_profile(sb, uid: str, u: dict) -> None:

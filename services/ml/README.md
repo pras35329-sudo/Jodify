@@ -41,6 +41,9 @@ Live now:
 - `POST /simulate-future` — Future Together Simulator (F1)
 - `POST /talk-to-parents` — talking points for hard family conversations (F8)
 - `POST /events/recommend` — meetup recommendations via interest clustering (F14)
+- `GET /research/questions` — survey definition
+- `POST /research/cluster` — KMeans persona clustering on survey responses
+- `POST /research/topics` — topic modelling (BERTopic if installed, else LDA)
 
 Roadmap (CLAUDE §5.3): `/simulate-future`, `/moderate/text`, `/moderate/image`,
 `/verify/face`, `/fraud/score`, `/research/cluster`, `/research/topics`.

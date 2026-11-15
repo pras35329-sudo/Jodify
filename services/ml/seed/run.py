@@ -16,6 +16,8 @@ DEFAULT_OUT = Path(__file__).resolve().parents[3] / "data" / "processed"
 
 
 def cmd_generate(args: argparse.Namespace) -> None:
+    import research  # from services/ml (on path when run as `python -m seed.run`)
+
     from .generate import generate_users, summarize, write_users
     from .interactions import simulate, write_interactions
 
@@ -29,6 +31,13 @@ def cmd_generate(args: argparse.Namespace) -> None:
     result = simulate(users, seed=args.seed, pool_size=args.pool_size)
     write_interactions(result, out)
     summary.update(result.stats)
+
+    print(f"Generating {args.survey} survey responses…")
+    survey = research.generate_survey(args.survey, seed=args.seed)
+    (out / "seed_survey.jsonl").write_text(
+        "\n".join(json.dumps(s) for s in survey), encoding="utf-8"
+    )
+    summary["survey_responses"] = len(survey)
 
     (out / "seed_summary.json").write_text(json.dumps(summary, indent=2))
     print(f"Wrote {path.name}, seed_interactions.csv, seed_replies.csv to {out}")
@@ -49,6 +58,7 @@ def main() -> None:
     g.add_argument("--users", type=int, default=3000)
     g.add_argument("--seed", type=int, default=42)
     g.add_argument("--pool-size", type=int, default=40)
+    g.add_argument("--survey", type=int, default=400)
     g.add_argument("--out", type=str, default=str(DEFAULT_OUT))
     g.set_defaults(func=cmd_generate)
 

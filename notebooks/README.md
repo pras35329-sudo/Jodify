@@ -26,4 +26,7 @@ jupyter notebook
   fake-profile detector (F13) ROC-AUC + anomaly-score distribution. Datasets are
   synthetic, so the numbers are optimistic — they verify the pipeline is wired.
 
-More notebooks (clustering, topics) arrive with Phase 12.
+- **03_research_lab.ipynb** — Phase 12. Persona clustering (elbow + silhouette,
+  KMeans → labelled personas + feature mapping, ARI vs latent personas) and topic
+  modelling (LDA fallback / BERTopic). Survey is synthetic, so we can measure
+  persona recovery.

@@ -297,6 +297,54 @@ def fraud_score(req: FraudRequest) -> dict:
 
 
 # ---------------------------------------------------------------------------
+# Marriage Attitudes Lab (Phase 12)
+# ---------------------------------------------------------------------------
+@app.get("/research/questions", tags=["research"])
+def research_questions() -> dict:
+    """The anonymous survey definition (served to the public survey page)."""
+    import research
+
+    return {"questions": research.QUESTIONS, "dimensions": research.DIMENSIONS}
+
+
+class ClusterRequest(BaseModel):
+    responses: Optional[List[dict]] = None  # if omitted, read from DB
+
+
+@app.post("/research/cluster", tags=["research"])
+def research_cluster(req: ClusterRequest) -> dict:
+    """KMeans persona clustering over survey responses."""
+    import research
+
+    responses = req.responses
+    if responses is None:
+        try:
+            from db import service_client
+
+            sb = service_client()
+            responses = (
+                sb.table("survey_responses").select("answers, age_group, gender, city_tier").limit(5000).execute().data
+                or []
+            )
+        except RuntimeError as e:
+            raise HTTPException(status_code=503, detail=str(e))
+    return research.cluster_personas(responses)
+
+
+class TopicsRequest(BaseModel):
+    texts: List[str]
+    n_topics: int = 6
+
+
+@app.post("/research/topics", tags=["research"])
+def research_topics(req: TopicsRequest) -> dict:
+    """Topic modelling (BERTopic if installed, else LDA fallback)."""
+    import research
+
+    return research.topics(req.texts, n_topics=req.n_topics)
+
+
+# ---------------------------------------------------------------------------
 # Community meetups (Phase 11)
 # ---------------------------------------------------------------------------
 class EventRecommendRequest(BaseModel):
