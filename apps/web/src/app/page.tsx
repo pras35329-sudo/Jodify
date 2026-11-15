@@ -51,7 +51,7 @@ export default function Home() {
         </Button>
 
         <p className="rounded-lg border bg-card px-4 py-2 text-sm text-muted-foreground">
-          ✅ Phase 9 — Future Together Simulator &amp; Talk-to-parents AI.
+          ✅ Phase 10 — Family Mode &amp; Couple Mode.
         </p>
       </div>
     </main>

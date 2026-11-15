@@ -81,6 +81,12 @@ export default async function AccountPage() {
                 <Button asChild variant="outline">
                   <Link href="/tools/talk-to-parents">Talk to parents</Link>
                 </Button>
+                <Button asChild variant="outline">
+                  <Link href="/family">Family Mode</Link>
+                </Button>
+                <Button asChild variant="outline">
+                  <Link href="/couple">Couple Mode</Link>
+                </Button>
               </>
             ) : (
               <Button asChild>

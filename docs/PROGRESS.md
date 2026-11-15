@@ -4,7 +4,35 @@ A running record of what's built, phase by phase. Updated at the end of each pha
 
 ---
 
-## Phase 9 — Signature AI features ✅ (in review)
+## Phase 10 — Family Mode & Couple Mode ✅ (in review)
+
+**Built**
+- Migration `0012`: **Family Mode (F7)** consent flow — `family_invites`
+  (+ `create_family_invite()` / `redeem_family_invite()` RPCs), `family_suggestions`
+  (+ `is_guardian_of()`), with RLS so a guardian can *suggest* but never see chats.
+- **Web**:
+  - `/family` — member invites a guardian by code, lists guardians (revoke anytime),
+    and acts on suggestions (Like via `register_like` / dismiss); guardian redeems a
+    code and suggests from the member's candidates via `/api/family/candidates`
+    (service-role, participant-checked — public fields only).
+  - `/couple` (**F16**) — mark "We're together" (`matches.is_couple`), monthly
+    check-ins (`couple_checkins`), a **mood/communication trend chart** (Recharts,
+    validated colourblind-safe palette, single axis, legend), premarital resources.
+  - Added Recharts; nav wired; **build passes (21 routes).**
+
+**How to run / test**
+- Apply `0012`. On `/family`, generate a code in one account, redeem it in another
+  → suggest a profile → it appears for the member to Like.
+- On `/couple`, mark a mutual match as together → add check-ins → trend chart fills.
+
+**Notes:** guardians structurally can't read chats (messages RLS admits only match
+participants); consent is the member generating the invite code.
+
+**What's next:** Phase 11 — Community meetups.
+
+---
+
+## Phase 9 — Signature AI features ✅
 
 **Built**
 - **ML**:

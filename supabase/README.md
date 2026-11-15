@@ -58,6 +58,10 @@ supabase db reset     # applies all migrations (+ seed.sql)
 - `0011` chat: enables Realtime on `messages`/`conversations`; `user_metrics`
   (private responsiveness, F10); triggers for responsiveness + the 5-open-chats
   limit (F9)
+- `0012` Family Mode (F7): `family_invites` + `family_suggestions`,
+  `create_family_invite()` / `redeem_family_invite()` / `is_guardian_of()` RPCs
+  (consent-based linking). Couple Mode (F16) reuses `matches.is_couple` +
+  `couple_checkins`.
 
 ## Email OTP (6-digit code) login
 
