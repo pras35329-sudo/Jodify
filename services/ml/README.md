@@ -40,6 +40,7 @@ Live now:
 - `POST /fraud/score` — fake-profile anomaly (IsolationForest; needs trained model)
 - `POST /simulate-future` — Future Together Simulator (F1)
 - `POST /talk-to-parents` — talking points for hard family conversations (F8)
+- `POST /events/recommend` — meetup recommendations via interest clustering (F14)
 
 Roadmap (CLAUDE §5.3): `/simulate-future`, `/moderate/text`, `/moderate/image`,
 `/verify/face`, `/fraud/score`, `/research/cluster`, `/research/topics`.

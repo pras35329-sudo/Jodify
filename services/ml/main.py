@@ -296,6 +296,78 @@ def fraud_score(req: FraudRequest) -> dict:
     return model.score(fraud.features_from(req.model_dump()))
 
 
+# ---------------------------------------------------------------------------
+# Community meetups (Phase 11)
+# ---------------------------------------------------------------------------
+class EventRecommendRequest(BaseModel):
+    user_id: str
+    limit: int = 10
+
+
+@app.post("/events/recommend", tags=["events"])
+def events_recommend(req: EventRecommendRequest) -> dict:
+    """Recommend meetups via interest clustering + attendees (F14). Needs DB."""
+    try:
+        import clustering
+        import events_reco
+        from db import service_client
+
+        sb = service_client()
+        me = (
+            sb.table("profiles").select("id, city, interests").eq("id", req.user_id).maybeSingle().execute().data
+        )
+        if not me:
+            return {"recommendations": []}
+
+        events = (
+            sb.table("events")
+            .select("id, title, city, category, starts_at, capacity")
+            .eq("status", "published")
+            .execute()
+            .data
+            or []
+        )
+        if not events:
+            return {"recommendations": []}
+
+        eids = [e["id"] for e in events]
+        rsvps = (
+            sb.table("rsvps").select("event_id, user_id").eq("status", "going").in_("event_id", eids).execute().data
+            or []
+        )
+        attendees_by_event: dict = {}
+        for r in rsvps:
+            attendees_by_event.setdefault(r["event_id"], []).append(r["user_id"])
+
+        users = (
+            sb.table("profiles").select("id, interests").eq("onboarding_completed", True).limit(1000).execute().data
+            or []
+        )
+        interests_by_user = {u["id"]: (u.get("interests") or []) for u in users}
+        interests_by_user[me["id"]] = me.get("interests") or []
+
+        clustered = clustering.cluster_users(
+            [{"id": u["id"], "interests": u.get("interests") or []} for u in users]
+        )
+        cluster_by_user = clustered["labels"]
+
+        ranked = events_reco.recommend(
+            me.get("interests") or [],
+            me.get("city"),
+            cluster_by_user.get(me["id"]),
+            events,
+            attendees_by_event,
+            interests_by_user,
+            cluster_by_user,
+            limit=req.limit,
+        )
+        by_id = {e["id"]: e for e in events}
+        recs = [{**by_id[r["event_id"]], **r} for r in ranked if r["event_id"] in by_id]
+        return {"recommendations": recs, "cluster_k": clustered["k"]}
+    except RuntimeError as e:
+        raise HTTPException(status_code=503, detail=str(e))
+
+
 class BackfillRequest(BaseModel):
     limit: int = 500
 

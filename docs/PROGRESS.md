@@ -4,7 +4,28 @@ A running record of what's built, phase by phase. Updated at the end of each pha
 
 ---
 
-## Phase 10 — Family Mode & Couple Mode ✅ (in review)
+## Phase 11 — Community meetups ✅ (in review)
+
+**Built**
+- Migration `0013`: capacity-aware `rsvp_to_event()` (going → waitlist when full)
+  and `cancel_rsvp()` (promotes the earliest waitlisted attendee).
+- **ML**: `clustering.py` (KMeans on multi-hot interest vectors, k chosen by
+  silhouette), `events_reco.py` (rank by city + shared-interest attendees +
+  same-cluster fraction), `POST /events/recommend`. **3 new tests** (47 total).
+- **Web**: `/events` — browse by city, **create** meetups, **RSVP / waitlist /
+  cancel**, and a **"Recommended for you"** strip from `/api/events/recommend`.
+  Nav wired; **build passes (23 routes).**
+
+**How to run / test**
+- Apply `0013`. Create an event, RSVP from another account; fill capacity → next
+  RSVP is waitlisted; cancel a "going" → a waitlister is promoted.
+- ML tests: `pytest`.
+
+**What's next:** Phase 12 — Marriage Attitudes Lab.
+
+---
+
+## Phase 10 — Family Mode & Couple Mode ✅
 
 **Built**
 - Migration `0012`: **Family Mode (F7)** consent flow — `family_invites`

@@ -62,6 +62,8 @@ supabase db reset     # applies all migrations (+ seed.sql)
   `create_family_invite()` / `redeem_family_invite()` / `is_guardian_of()` RPCs
   (consent-based linking). Couple Mode (F16) reuses `matches.is_couple` +
   `couple_checkins`.
+- `0013` meetups (F14): `rsvp_to_event()` / `cancel_rsvp()` RPCs (capacity-aware
+  going/waitlist with auto-promotion). `events`/`rsvps` tables are from 0007.
 
 ## Email OTP (6-digit code) login
 
