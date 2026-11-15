@@ -73,25 +73,35 @@ def _groq(system: str, user: str, max_tokens: int) -> str:
     key = os.getenv("GROQ_API_KEY", "").strip()
     if not key:
         raise LLMUnavailable("GROQ_API_KEY not set.")
-    model = os.getenv("GROQ_MODEL", "llama-3.1-8b-instant")
+    model = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
+    payload = {
+        "model": model,
+        "messages": [
+            {"role": "system", "content": system},
+            {"role": "user", "content": user},
+        ],
+        "max_tokens": max_tokens,
+        "temperature": 0.7,
+    }
+    # gpt-oss models reason before answering, and those hidden reasoning tokens
+    # are drawn from the same max_tokens budget — so keep reasoning minimal and
+    # give the visible answer extra headroom, or content can come back empty.
+    if "gpt-oss" in model:
+        payload["reasoning_effort"] = "low"
+        payload["max_tokens"] = max_tokens + 512
     try:
         with httpx.Client(timeout=DEFAULT_TIMEOUT) as client:
             r = client.post(
                 "https://api.groq.com/openai/v1/chat/completions",
                 headers={"Authorization": f"Bearer {key}"},
-                json={
-                    "model": model,
-                    "messages": [
-                        {"role": "system", "content": system},
-                        {"role": "user", "content": user},
-                    ],
-                    "max_tokens": max_tokens,
-                    "temperature": 0.7,
-                },
+                json=payload,
             )
             r.raise_for_status()
             data = r.json()
-        return data["choices"][0]["message"]["content"].strip()
+        text = (data["choices"][0]["message"]["content"] or "").strip()
+        if not text:
+            raise LLMUnavailable("Groq returned empty content.")
+        return text
     except (httpx.HTTPError, KeyError, IndexError) as exc:
         raise LLMUnavailable(f"Groq request failed: {exc}") from exc
 

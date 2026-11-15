@@ -10,7 +10,9 @@ export const dynamic = "force-dynamic";
  * the session cookies, then send the user on.
  */
 export async function GET(request: Request) {
-  const { searchParams, origin } = new URL(request.url);
+  const { searchParams, origin: rawOrigin } = new URL(request.url);
+  // 0.0.0.0 is a bind-all address a browser can't connect to; rewrite to localhost.
+  const origin = rawOrigin.replace("0.0.0.0", "localhost");
   const code = searchParams.get("code");
   const tokenHash = searchParams.get("token_hash");
   const type = searchParams.get("type");
