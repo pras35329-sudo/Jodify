@@ -47,3 +47,23 @@ semantic similarity install `requirements-embed.txt` (sentence-transformers).
 The DB-backed endpoints need `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`. After
 seeding, embed everyone once: `POST /embed/backfill`. Then `/daily-matches`
 returns the curated top-5 per user.
+
+## Matching engine v2 (Phase 6)
+
+The ranker is now a **hybrid**: structured compatibility + a **reciprocal**
+like-model (`reciprocal.py`, LogisticRegression, harmonic-mean of both
+directions) + **collaborative filtering** (`cf.py`, LightFM or SVD fallback),
+then **fairness re-ranking** (`fairness.py`, MMR diversity + exposure boost,
+tracked by Gini). **Gale–Shapley** stable matching lives in `gale_shapley.py`.
+
+Train the models from seed data (writes to `models/`, gitignored):
+
+```bash
+pip install -r requirements-train.txt
+python train.py
+```
+
+`matching.py` auto-loads `models/*.joblib` if present and blends them in;
+without them it falls back to compatibility-only (v1). Full evaluation with
+baselines, fairness Gini, and a Gale–Shapley stability check is in
+`notebooks/01_matching_evaluation.ipynb`.

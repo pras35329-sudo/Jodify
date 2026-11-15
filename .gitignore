@@ -13,6 +13,9 @@ apps/web/build/
 dist/
 build/
 
+# Trained model artifacts (reproducible via services/ml/train.py)
+services/ml/models/
+
 # Python
 __pycache__/
 *.py[cod]

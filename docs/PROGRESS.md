@@ -4,7 +4,43 @@ A running record of what's built, phase by phase. Updated at the end of each pha
 
 ---
 
-## Phase 5 — Matching engine v1 ✅ (in review)
+## Phase 6 — Matching engine v2 (ML) ✅ (in review)
+
+**Built** (all pure modules unit-tested; trained + evaluated on the seed data):
+- `reciprocal.py` — reciprocal like-model (scikit-learn LogisticRegression on
+  pair features); `reciprocal_score = harmonic_mean(P(A→B), P(B→A))`. Trained
+  ROC-AUC ≈ 0.66; interpretable coefficients (popularity, blueprint, interests…).
+- `cf.py` — collaborative filtering: LightFM if installed, else TruncatedSVD
+  matrix-factorisation fallback (runs without the C extension).
+- `fairness.py` — MMR diversity + exposure re-ranking + **Gini**.
+- `gale_shapley.py` — stable matching + blocking-pair / stability check.
+- `evaluation.py` — Precision@K, Recall@K, NDCG@K, reciprocal hit rate.
+- `train.py` — trains reciprocal + CF from seed data → `services/ml/models/`
+  (gitignored, reproducible).
+- `matching.py` upgraded to a **hybrid** (compat 0.50 + reciprocal 0.35 + CF 0.15,
+  renormalised to available signals) with fairness re-ranking; falls back to v1
+  if models are absent.
+- **10 new tests** (26 total passing).
+- `notebooks/01_matching_evaluation.ipynb` — **executed end-to-end**. Held-out
+  (no-leakage) eval: hybrid best NDCG@5 (0.602) vs random 0.494; **exposure Gini
+  0.356 → 0.111** after fairness re-rank; **Gale–Shapley stable (0 blocking pairs)**.
+
+**How to run / test**
+- `pip install -r services/ml/requirements-train.txt`
+- `python services/ml/train.py` (writes models); `pytest`
+- `jupyter notebook notebooks/01_matching_evaluation.ipynb`
+
+**Notes**
+- Serving path uses hybrid + fairness top-5; Gale–Shapley is implemented and
+  demonstrated in the notebook (wiring it into a live cron batch is a small step).
+- CF is weak alone on sparse *simulated* interactions (expected); it contributes
+  more within the hybrid and would help more on denser real data.
+
+**What's next:** Phase 7 — Chat & conversation features.
+
+---
+
+## Phase 5 — Matching engine v1 ✅
 
 **Built**
 - Migration `0010`: `match_candidates()` (hard filters **in SQL** — mutual

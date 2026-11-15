@@ -1,0 +1,10 @@
+# Training + evaluation extras (not needed to serve the API).
+#   pip install -r requirements-train.txt
+matplotlib==3.9.2
+jupyter==1.1.1
+
+# Optional, per CLAUDE §2. Both can be awkward to build on Windows/new Python;
+# the code falls back gracefully (CF → TruncatedSVD, reciprocal → LogisticRegression)
+# so they are not required.
+# lightfm==1.17
+# xgboost==2.1.2

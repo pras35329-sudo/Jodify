@@ -12,15 +12,46 @@ tested separately.
 from __future__ import annotations
 
 import json
+import os
 from datetime import date
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 import embeddings as emb
+import fairness
 import scoring
+from cf import CFModel
 from db import service_client
+from reciprocal import ReciprocalModel
 
 DAILY_LIMIT = 5
 CANDIDATE_FANOUT = 40
+
+MODELS_DIR = os.path.join(os.path.dirname(__file__), "models")
+# Hybrid blend (CLAUDE §5.1): structured compatibility + reciprocal likelihood +
+# collaborative filtering. Only the available signals are used (renormalised).
+HYBRID_WEIGHTS = {"compat": 0.50, "reciprocal": 0.35, "cf": 0.15}
+
+_models = {"loaded": False, "reciprocal": None, "cf": None}
+
+
+def _load_models() -> dict:
+    """Lazy-load trained models from models/ if present (else fall back to v1)."""
+    if _models["loaded"]:
+        return _models
+    try:
+        rp = os.path.join(MODELS_DIR, "reciprocal.joblib")
+        if os.path.exists(rp):
+            _models["reciprocal"] = ReciprocalModel.load(rp)
+    except Exception:
+        _models["reciprocal"] = None
+    try:
+        cp = os.path.join(MODELS_DIR, "cf.joblib")
+        if os.path.exists(cp):
+            _models["cf"] = CFModel.load(cp)
+    except Exception:
+        _models["cf"] = None
+    _models["loaded"] = True
+    return _models
 
 
 def _age(dob: Optional[str]) -> Optional[int]:
@@ -107,9 +138,66 @@ def _card(me: dict, c: dict, score: float, comps: dict) -> dict:
     }
 
 
+def _jaccard(a, b) -> float:
+    sa, sb_ = set(a or []), set(b or [])
+    u = sa | sb_
+    return len(sa & sb_) / len(u) if u else 0.0
+
+
+def _like_counts(sb, ids: List[str]) -> Dict[str, int]:
+    try:
+        rows = sb.table("interactions").select("target_id").eq(
+            "type", "like"
+        ).in_("target_id", ids).execute().data or []
+    except Exception:
+        return {}
+    d: Dict[str, int] = {}
+    for r in rows:
+        d[r["target_id"]] = d.get(r["target_id"], 0) + 1
+    return d
+
+
+def _exposure_counts(sb, ids: List[str]) -> Dict[str, int]:
+    """How often each candidate has already been suggested (exposure)."""
+    try:
+        rows = sb.table("daily_suggestions").select("candidate_id").in_(
+            "candidate_id", ids
+        ).execute().data or []
+    except Exception:
+        return {}
+    d: Dict[str, int] = {}
+    for r in rows:
+        d[r["candidate_id"]] = d.get(r["candidate_id"], 0) + 1
+    return d
+
+
+def hybrid_score(me: dict, c: dict, models: dict, pop_me: float, pop_c: float):
+    """Blend compatibility + reciprocal + CF into one relevance score.
+    Returns (hybrid, components) where components includes every signal used."""
+    compat, comps = scoring.compatibility(me, c)
+    parts = {"compat": compat}
+    weights = {"compat": HYBRID_WEIGHTS["compat"]}
+
+    rm = models.get("reciprocal")
+    if rm is not None:
+        parts["reciprocal"] = rm.reciprocal(me, c, pop_me, pop_c)
+        weights["reciprocal"] = HYBRID_WEIGHTS["reciprocal"]
+
+    cfm = models.get("cf")
+    if cfm is not None and me.get("id") and c.get("id"):
+        parts["cf"] = cfm.score_normalized(me["id"], c["id"])
+        weights["cf"] = HYBRID_WEIGHTS["cf"]
+
+    tw = sum(weights.values())
+    hybrid = sum(parts[k] * weights[k] for k in parts) / tw if tw else 0.0
+    merged = {**comps, **{k: parts[k] for k in parts if k != "compat"}}
+    return hybrid, merged
+
+
 def daily_matches(user_id: str, limit: int = DAILY_LIMIT) -> List[dict]:
     sb = service_client()
     today = date.today().isoformat()
+    models = _load_models()
 
     # Reuse today's set if it already exists (stable daily batch).
     existing = sb.table("daily_suggestions").select(
@@ -126,18 +214,47 @@ def daily_matches(user_id: str, limit: int = DAILY_LIMIT) -> List[dict]:
 
     profiles = _load_profiles(sb, [user_id] + cand_ids)
     me = profiles.get(user_id)
-    if not me:
+    if not me or not cand_ids:
         return []
 
-    scored = []
+    pop = _like_counts(sb, cand_ids + [user_id])
+    max_pop = max(pop.values()) if pop else 1
+
+    relevance: Dict[str, float] = {}
+    comp_by: Dict[str, dict] = {}
     for cid in cand_ids:
         c = profiles.get(cid)
         if not c:
             continue
-        s, comps = scoring.compatibility(me, c)
-        scored.append((cid, s, comps))
-    scored.sort(key=lambda t: t[1], reverse=True)
-    top = scored[:limit]
+        hyb, comps = hybrid_score(
+            me, c, models, pop.get(user_id, 0) / max_pop, pop.get(cid, 0) / max_pop
+        )
+        relevance[cid] = hyb
+        comp_by[cid] = comps
+
+    # Diversity similarity for MMR: semantic if embeddings exist, else interests.
+    def sim(x: str, y: str) -> float:
+        px, py = profiles.get(x), profiles.get(y)
+        if not px or not py:
+            return 0.0
+        cb = scoring.cosine(px.get("bio_embedding"), py.get("bio_embedding"))
+        return cb if cb is not None else _jaccard(px.get("interests"), py.get("interests"))
+
+    scorable = [c for c in cand_ids if c in relevance]
+    if existing:
+        ordered = sorted(scorable, key=lambda c: relevance[c], reverse=True)
+    else:
+        # Fairness re-ranking: exposure boost + MMR diversity (CLAUDE §5.1 step 5).
+        ordered = fairness.fair_rerank(
+            scorable,
+            relevance,
+            sim,
+            exposure=_exposure_counts(sb, scorable),
+            lambda_=0.75,
+            k=limit,
+        )
+
+    top = ordered[:limit]
 
     if not existing and top:
         rows = [
@@ -146,15 +263,15 @@ def daily_matches(user_id: str, limit: int = DAILY_LIMIT) -> List[dict]:
                 "candidate_id": cid,
                 "suggested_on": today,
                 "rank": i,
-                "score": round(s, 4),
+                "score": round(relevance[cid], 4),
             }
-            for i, (cid, s, _) in enumerate(top)
+            for i, cid in enumerate(top)
         ]
         sb.table("daily_suggestions").upsert(
             rows, on_conflict="user_id,candidate_id,suggested_on"
         ).execute()
 
-    return [_card(me, profiles[cid], s, comps) for cid, s, comps in top]
+    return [_card(me, profiles[cid], relevance[cid], comp_by.get(cid, {})) for cid in top]
 
 
 def backfill_embeddings(limit: int = 500) -> dict:
