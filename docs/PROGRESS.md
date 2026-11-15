@@ -4,7 +4,37 @@ A running record of what's built, phase by phase. Updated at the end of each pha
 
 ---
 
-## Phase 8 — Trust & safety ✅ (in review)
+## Phase 9 — Signature AI features ✅ (in review)
+
+**Built**
+- **ML**:
+  - `simulator.py` (**F1** Future Together Simulator) — friction points, strengths,
+    and 3 discussion questions computed **deterministically** from both users'
+    Blueprint + financial + conflict (never fabricates agreement); LLM adds a
+    "realistic month" narrative with a template fallback; clearly framed as "a
+    conversation starter, not a prediction". `POST /simulate-future`.
+  - `parents.py` (**F8**) — respectful talking points EN/HI by topic
+    (later timeline, inter-caste, inter-faith, childfree, LGBTQ+), with a
+    safety-first note for the LGBTQ+ topic; LLM + fallback. `POST /talk-to-parents`.
+  - **5 new tests** (44 total passing); both endpoints smoke-tested.
+- **Web**:
+  - **Future Together** panel in chat (post-match only); `/api/simulate-future`
+    verifies the requester is a participant, then reads *both* users' private
+    answers via the service role.
+  - `/tools/talk-to-parents` page (topic + language + context) via `/api/talk-to-parents`.
+  - **Financial + conflict compatibility bars** (F4/F12) surfaced on match cards.
+  - Nav wired; **build passes (18 routes).**
+
+**How to run / test**
+- `uvicorn main:app` in `services/ml` (set `LLM_PROVIDER` for richer output).
+- Mutual match → open the chat → tap the ✨ for Future Together.
+- `/tools/talk-to-parents` from Account. ML tests: `pytest`.
+
+**What's next:** Phase 10 — Family Mode & Couple Mode.
+
+---
+
+## Phase 8 — Trust & safety ✅
 
 **Built** (classical-ML cores runnable/tested; heavy models optional + lazy):
 - **ML**:

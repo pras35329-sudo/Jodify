@@ -51,7 +51,7 @@ export default function Home() {
         </Button>
 
         <p className="rounded-lg border bg-card px-4 py-2 text-sm text-muted-foreground">
-          ✅ Phase 8 — Trust &amp; safety (anti-dowry, scam, moderation).
+          ✅ Phase 9 — Future Together Simulator &amp; Talk-to-parents AI.
         </p>
       </div>
     </main>

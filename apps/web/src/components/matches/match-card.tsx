@@ -34,6 +34,7 @@ export type MatchCardData = {
   candidate_id: string;
   score: number;
   explanation: string;
+  components?: Record<string, number>;
   blueprint_comparison: {
     field: string;
     label: string;
@@ -53,6 +54,22 @@ export type MatchCardData = {
     photo_url: string | null;
   };
 };
+
+function CompatBar({ label, value }: { label: string; value?: number }) {
+  if (value == null) return null;
+  const pct = Math.round(value * 100);
+  return (
+    <div>
+      <div className="mb-0.5 flex justify-between text-xs">
+        <span className="text-muted-foreground">{label}</span>
+        <span className="font-medium">{pct}%</span>
+      </div>
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary">
+        <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  );
+}
 
 export function MatchCard({
   data,
@@ -102,6 +119,16 @@ export function MatchCard({
 
         {/* F18 — explainable match */}
         <p className="rounded-lg bg-accent/40 p-3 text-sm">{data.explanation}</p>
+
+        {/* F4 / F12 — financial + conflict compatibility (plus values/interests) */}
+        {data.components && (
+          <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+            <CompatBar label="Financial" value={data.components.financial} />
+            <CompatBar label="Conflict style" value={data.components.conflict} />
+            <CompatBar label="Values" value={data.components.values} />
+            <CompatBar label="Interests" value={data.components.interests} />
+          </div>
+        )}
 
         {p.interests.length > 0 && (
           <div className="flex flex-wrap gap-1.5">

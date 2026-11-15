@@ -38,6 +38,8 @@ Live now:
 - `POST /moderate/image` — NSFW (NudeNet if installed, else available=false)
 - `POST /verify/face` — selfie vs profile (DeepFace if installed)
 - `POST /fraud/score` — fake-profile anomaly (IsolationForest; needs trained model)
+- `POST /simulate-future` — Future Together Simulator (F1)
+- `POST /talk-to-parents` — talking points for hard family conversations (F8)
 
 Roadmap (CLAUDE §5.3): `/simulate-future`, `/moderate/text`, `/moderate/image`,
 `/verify/face`, `/fraud/score`, `/research/cluster`, `/research/topics`.

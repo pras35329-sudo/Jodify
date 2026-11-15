@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { FutureTogether } from "@/components/chat/future-together";
 import { createClient } from "@/lib/supabase/client";
 import { DOWRY_ACT_INFO, WARNING_COPY, reasonForLabel } from "@/lib/safety";
 import { cn } from "@/lib/utils";
@@ -195,6 +196,7 @@ export function ChatRoom({
           </div>
         </div>
         <div className="flex items-center gap-1">
+          <FutureTogether conversationId={conversationId} />
           <Button variant="ghost" size="sm" onClick={block} title="Block">
             <ShieldX className="h-4 w-4" />
           </Button>

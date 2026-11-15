@@ -195,6 +195,45 @@ def conversation_prompts(req: ConversationPromptsRequest) -> dict:
 
 
 # ---------------------------------------------------------------------------
+# Signature AI features (Phase 9)
+# ---------------------------------------------------------------------------
+class SimProfile(BaseModel):
+    name: Optional[str] = None
+    blueprint: dict = Field(default_factory=dict)
+    financial: dict = Field(default_factory=dict)
+    conflict: dict = Field(default_factory=dict)
+
+
+class SimulateRequest(BaseModel):
+    a: SimProfile
+    b: SimProfile
+    use_llm: bool = True
+
+
+@app.post("/simulate-future", tags=["signature"])
+def simulate_future(req: SimulateRequest) -> dict:
+    """Future Together Simulator (F1). Grounded friction/strengths + 3 questions."""
+    import simulator
+
+    return simulator.simulate(req.a.model_dump(), req.b.model_dump(), use_llm=req.use_llm)
+
+
+class TalkToParentsRequest(BaseModel):
+    topic: str = "later_timeline"
+    language: str = "en"
+    context: str = ""
+    use_llm: bool = True
+
+
+@app.post("/talk-to-parents", tags=["signature"])
+def talk_to_parents(req: TalkToParentsRequest) -> dict:
+    """Talk-to-parents helper (F8)."""
+    import parents
+
+    return parents.generate(req.topic, req.language, req.context, use_llm=req.use_llm)
+
+
+# ---------------------------------------------------------------------------
 # Trust & safety (Phase 8)
 # ---------------------------------------------------------------------------
 class TextModerationRequest(BaseModel):
