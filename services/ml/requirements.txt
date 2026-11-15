@@ -8,7 +8,7 @@ uvicorn[standard]==0.32.1
 pydantic==2.10.2
 python-dotenv==1.0.1
 httpx==0.27.2
-supabase==2.9.1          # DB-backed matching endpoints (/daily-matches, /embed/backfill)
+supabase==2.34.1         # DB-backed endpoints; 2.13+ supports sb_publishable_/sb_secret_ keys
 numpy==2.1.3
 scikit-learn==1.5.2      # reciprocal model (LogisticRegression) + CF fallback (TruncatedSVD)
 scipy==1.14.1

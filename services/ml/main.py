@@ -11,6 +11,10 @@ import os
 
 from typing import List, Optional
 
+from dotenv import load_dotenv
+
+load_dotenv()  # read services/ml/.env (Supabase + LLM creds)
+
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
