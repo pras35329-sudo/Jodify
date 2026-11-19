@@ -6,8 +6,9 @@ Three pieces: **Supabase** (DB/auth/storage/realtime), **Vercel** (Next.js web),
 ## 1. Supabase
 
 1. Create a free project at https://supabase.com.
-2. **SQL Editor** → run `supabase/migrations/0001` … `0013` in order
-   (or `supabase db push` with the CLI linked).
+2. **SQL Editor** → run `supabase/migrations/0001` … `0017` in order
+   (or `supabase db push` with the CLI linked). `0014`–`0017` are the Phase 14
+   privacy/security hardening — don't skip them.
 3. **Authentication → Email templates → Magic Link**: include the token so the
    app's 6-digit OTP works, e.g. `Your Jodify code is: {{ .Token }}`.
 4. Storage: migration `0009` creates the private `photos` bucket automatically.
@@ -22,10 +23,18 @@ Three pieces: **Supabase** (DB/auth/storage/realtime), **Vercel** (Next.js web),
 3. In the Space **Settings → Variables and secrets**:
    - `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`
    - `LLM_PROVIDER` (`groq` | `gemini` | `ollama`) + the matching API key
+     (`GROQ_MODEL=openai/gpt-oss-20b`, `GEMINI_MODEL=gemini-flash-latest` — free
+     tiers retire models, so list live ones before changing these)
+   - `ML_SERVICE_KEY` = a long random secret (**required in production** — the
+     service rejects requests without it; the same value goes in Vercel)
    - `ALLOWED_ORIGINS` = your Vercel URL
-4. (Optional) add `requirements-embed.txt` deps for real embeddings; without them
-   the hashing fallback is used.
-5. After seeding, call `POST /embed/backfill` once so matching has embeddings.
+4. Real semantic embeddings + NSFW screening (recommended):
+   `pip install torch --index-url https://download.pytorch.org/whl/cpu` then
+   `pip install -r requirements-embed.txt nudenet`. Without them the hashing
+   fallback is used and photos aren't auto-screened.
+5. After seeding, call `POST /embed/backfill` with `{"force": true}` once so every
+   profile has a real embedding. The daily ECDA batch runs itself after
+   `BATCH_HOUR`; `POST /batch/run {"dry_run": true}` reports its fairness metrics.
    Render's free web service works with the same Dockerfile as an alternative.
 
 ## 3. Web → Vercel
@@ -33,8 +42,9 @@ Three pieces: **Supabase** (DB/auth/storage/realtime), **Vercel** (Next.js web),
 1. Import the repo; set **Root Directory** to `apps/web`.
 2. Environment variables:
    - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-   - `NEXT_PUBLIC_ML_SERVICE_URL` = your HF Space URL
-   - `SUPABASE_SERVICE_ROLE_KEY` (server-only; used by moderation / research / simulator routes)
+   - `ML_SERVICE_URL` = your HF Space URL (server-only)
+   - `ML_SERVICE_KEY` = the same secret as the ML service (server-only)
+   - `SUPABASE_SERVICE_ROLE_KEY` (server-only; moderation, photo signing, admin, data export/delete)
 3. Deploy.
 
 ## 4. Seed data (optional, for the demo)

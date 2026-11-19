@@ -1,13 +1,42 @@
-import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Fraunces, Noto_Sans_Devanagari, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
+// Display: Fraunces — a warm, soft-serif with optical sizing; reads like a
+// beautifully set invitation without being ornate.
+const display = Fraunces({
+  subsets: ["latin"],
+  variable: "--font-display",
+  axes: ["SOFT", "opsz"],
+  display: "swap",
+});
+
+// UI/body: Plus Jakarta Sans — clean, modern, highly legible at small sizes.
+const sans = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  variable: "--font-sans",
+  display: "swap",
+});
+
+// Hindi output (talk-to-parents, Hinglish chats) gets a proper Devanagari face.
+const devanagari = Noto_Sans_Devanagari({
+  subsets: ["devanagari"],
+  weight: ["400", "500", "600"],
+  variable: "--font-devanagari",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
-  title: "Jodify — Inclusive, AI-powered matchmaking",
+  title: "Jodify — Marriage, on your terms",
   description:
     "Jodify removes the real barriers to finding a life partner — cost, pressure, unequal roles, unsafety, and exclusion — for people who want a partner on their own terms.",
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#fdfaf6" },
+    { media: "(prefers-color-scheme: dark)", color: "#170f14" },
+  ],
 };
 
 export default function RootLayout({
@@ -23,7 +52,11 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className={`${inter.variable} font-sans antialiased`}>{children}</body>
+      <body
+        className={`${display.variable} ${sans.variable} ${devanagari.variable} font-sans antialiased`}
+      >
+        {children}
+      </body>
     </html>
   );
 }

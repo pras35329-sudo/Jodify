@@ -68,6 +68,41 @@ function ageFrom(dob: string | null): number | null {
   return age;
 }
 
+/**
+ * Required answers per step. Without these, the hard filters in
+ * match_candidates can never return anyone (e.g. no DOB or no "interested in"),
+ * so we block "continue" with a clear message instead of failing silently.
+ */
+function validateStep(step: number, s: WizardState): string | null {
+  if (step === 0) {
+    if (!s.gender) return "Please choose how you describe your gender.";
+    if (s.gender === "self_describe" && !s.gender_self_describe?.trim())
+      return "Please add how you describe your gender.";
+    if (!s.interested_in?.length) return "Please pick at least one gender you're interested in.";
+    if (!s.relationship_intent) return "Please tell us what you're looking for.";
+    if (!s.marriage_timeline) return "Please pick a marriage timeline (\"Just exploring\" is fine).";
+    if (!s.kids) return "Please choose an answer about kids (\"Unsure\" is fine).";
+    if ((s.age_min ?? 18) > (s.age_max ?? 60)) return "Your minimum age can't be above your maximum.";
+  }
+  if (step === 1) {
+    if (!s.display_name?.trim() || s.display_name.trim().length < 2)
+      return "Please add a display name (at least 2 characters).";
+    if (!s.date_of_birth) return "Please add your date of birth.";
+    const age = ageFrom(s.date_of_birth);
+    if (age === null) return "That date of birth doesn't look right.";
+    if (age < 18) return "You must be at least 18 to use Jodify.";
+    if (age > 100) return "Please check your date of birth.";
+    if (!s.city?.trim()) return "Please add your city — it helps us suggest people near you.";
+  }
+  return null;
+}
+
+/** Resume where the person left off: first step with a missing required answer. */
+function firstIncompleteStep(s: WizardState): number {
+  for (const step of [0, 1]) if (validateStep(step, s)) return step;
+  return s.onboarding_completed ? 0 : 2;
+}
+
 export function OnboardingWizard({
   userId,
   initial,
@@ -77,7 +112,7 @@ export function OnboardingWizard({
 }) {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(() => firstIncompleteStep(initial));
   const [s, setS] = useState<WizardState>(initial);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -88,13 +123,10 @@ export function OnboardingWizard({
 
   async function persistStep(): Promise<boolean> {
     setError(null);
-    // Basics step: enforce 18+ before hitting the DB trigger.
-    if (step === 1 && s.date_of_birth) {
-      const age = ageFrom(s.date_of_birth);
-      if (age !== null && age < 18) {
-        setError("You must be at least 18 to use Jodify.");
-        return false;
-      }
+    const invalid = validateStep(step, s);
+    if (invalid) {
+      setError(invalid);
+      return false;
     }
 
     try {
@@ -131,6 +163,7 @@ export function OnboardingWizard({
           city: s.city,
           city_tier: s.city_tier,
           profession: s.profession,
+          workplace: s.workplace?.trim() || null,
           education: s.education,
           mother_tongue: s.mother_tongue,
           diet: s.diet,
@@ -217,9 +250,14 @@ export function OnboardingWizard({
       .from("profiles")
       .update({ onboarding_completed: true })
       .eq("id", userId);
+    if (error) {
+      setSaving(false);
+      return setError(error.message);
+    }
+    // Compute the semantic embedding now, so matching can use it immediately.
+    await fetch("/api/profile/embed", { method: "POST" }).catch(() => undefined);
     setSaving(false);
-    if (error) return setError(error.message);
-    router.push("/profile");
+    router.push("/matches");
     router.refresh();
   }
 
@@ -227,21 +265,29 @@ export function OnboardingWizard({
     <div className="mx-auto w-full max-w-2xl px-4 py-10">
       {/* Stepper */}
       <div className="mb-8">
-        <div className="mb-2 flex items-center justify-between text-sm">
-          <span className="font-medium">{STEPS[step]}</span>
-          <span className="text-muted-foreground">
-            Step {step + 1} of {STEPS.length}
-          </span>
-        </div>
-        <div className="h-2 w-full overflow-hidden rounded-full bg-secondary">
-          <div
-            className="h-full rounded-full bg-primary transition-all"
-            style={{ width: `${((step + 1) / STEPS.length) * 100}%` }}
-          />
-        </div>
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
+          Step {step + 1} of {STEPS.length}
+        </p>
+        <h1 className="mt-1 text-3xl sm:text-4xl">{STEPS[step]}</h1>
+        <ol className="mt-5 flex gap-1.5" aria-label="Onboarding progress">
+          {STEPS.map((label, i) => (
+            <li key={label} className="flex-1">
+              <button
+                type="button"
+                disabled={i > step || saving}
+                onClick={() => setStep(i)}
+                aria-current={i === step ? "step" : undefined}
+                title={label}
+                className={`block h-1.5 w-full rounded-full transition-colors ${
+                  i < step ? "bg-primary" : i === step ? "bg-primary/60" : "bg-secondary"
+                } disabled:cursor-default`}
+              />
+            </li>
+          ))}
+        </ol>
       </div>
 
-      <div className="space-y-6">
+      <div className="animate-fade-up space-y-6 rounded-3xl border bg-card p-5 shadow-soft sm:p-7" key={step}>
         {step === 0 && <IdentityStep s={s} set={set} />}
         {step === 1 && (
           <BasicsStep s={s} set={set} />
@@ -440,10 +486,11 @@ function BasicsStep({ s, set }: { s: WizardState; set: (p: any) => void }) {
       </Field>
 
       <div className="grid grid-cols-2 gap-4">
-        <Field label="City" optional>
+        <Field label="City">
           <Input
             value={s.city ?? ""}
             onChange={(e) => set({ city: e.target.value })}
+            placeholder="e.g. Pune"
           />
         </Field>
         <Field label="City tier" optional>
@@ -463,6 +510,16 @@ function BasicsStep({ s, set }: { s: WizardState; set: (p: any) => void }) {
           <Input
             value={s.education ?? ""}
             onChange={(e) => set({ education: e.target.value })}
+          />
+        </Field>
+        <Field
+          label="Company / college"
+          optional
+          description="Private — never shown. Only used if you hide yourself from colleagues."
+        >
+          <Input
+            value={s.workplace ?? ""}
+            onChange={(e) => set({ workplace: e.target.value })}
           />
         </Field>
         <Field label="Mother tongue" optional>
@@ -691,12 +748,13 @@ function PrivacyStep({ s, set }: { s: WizardState; set: (p: any) => void }) {
         checked={!!s.discreet_mode}
         onChange={(v) => set({ discreet_mode: v })}
         label="Discreet mode"
-        description="Only show me to people I'd actually match with."
+        description="You'll only be shown to people you've liked first. You can still browse your daily matches."
       />
       <Toggle
         checked={!!s.photo_blur_until_match}
         onChange={(v) => set({ photo_blur_until_match: v })}
         label="Blur my photos until a mutual match"
+        description="Others see a lock instead of your photos until you both like each other."
       />
       <Toggle
         checked={!!s.hide_from_city}
@@ -707,6 +765,11 @@ function PrivacyStep({ s, set }: { s: WizardState; set: (p: any) => void }) {
         checked={!!s.hide_from_employer}
         onChange={(v) => set({ hide_from_employer: v })}
         label="Hide me from my company / college"
+        description={
+          s.workplace?.trim()
+            ? `People who list “${s.workplace.trim()}” won't see you.`
+            : "Add your company / college in Basics for this to work."
+        }
       />
       <div className="h-px bg-border" />
       <Toggle

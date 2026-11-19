@@ -40,10 +40,54 @@ def _load_users(path: Path) -> Dict[str, dict]:
                 "financial": u.get("financial", {}),
                 "conflict": u.get("conflict", {}),
                 "blueprint": u.get("blueprint", {}),
+                "kids": u.get("kids"),
+                "marriage_timeline": u.get("marriage_timeline"),
+                "relationship_intent": u.get("relationship_intent"),
                 "bio": u.get("bio", ""),
                 "bio_embedding": None,
             }
     return users
+
+
+def _attach_embeddings(users: Dict[str, dict], data: Path) -> str:
+    """Embed every training bio so `bio_semantic` is a real, learned feature.
+
+    Without this the feature is a constant 0.5 during training, its coefficient
+    is meaningless, and at inference (where real embeddings exist) it would
+    push scores in an arbitrary direction. Cached to seed_embeddings.json.
+    """
+    import embeddings as emb
+
+    cache = data / "seed_embeddings.json"
+    backend = emb.backend()
+    if cache.exists():
+        stored = json.loads(cache.read_text(encoding="utf-8"))
+        if stored.get("model") == backend and len(stored.get("vectors", {})) == len(users):
+            for uid, vec in stored["vectors"].items():
+                if uid in users:
+                    users[uid]["bio_embedding"] = vec
+            return backend
+    ids = list(users)
+    texts = [emb.profile_text(users[i]) for i in ids]
+    vectors, model = emb.embed_texts(texts)
+    for uid, vec in zip(ids, vectors):
+        users[uid]["bio_embedding"] = [round(x, 5) for x in vec]
+    cache.write_text(
+        json.dumps({"model": model, "vectors": {u: users[u]["bio_embedding"] for u in ids}}),
+        encoding="utf-8",
+    )
+    return model
+
+
+def _set_idf(users: Dict[str, dict]) -> None:
+    """Interest IDF over the training population (same as production)."""
+    import scoring
+
+    df: Dict[str, int] = {}
+    for u in users.values():
+        for t in set(u.get("interests") or []):
+            df[t] = df.get(t, 0) + 1
+    scoring.set_interest_idf(df, len(users))
 
 
 def _load_interactions(path: Path) -> List[Tuple[str, str, str]]:
@@ -77,6 +121,8 @@ def main() -> None:
     users = _load_users(data)
     interactions = _load_interactions(data)
     replies = _load_replies(data)
+    _set_idf(users)
+    print(f"Embedding backend: {_attach_embeddings(users, data)}")
     print(f"Loaded {len(users)} users, {len(interactions)} interactions, "
           f"{len(replies)//2} mutual replies.")
 
@@ -87,7 +133,7 @@ def main() -> None:
     X, y = rec.build_training_set(users, interactions)
     Xtr, Xte, ytr, yte = train_test_split(X, y, test_size=0.2, random_state=42, stratify=y)
     model = rec.ReciprocalModel().fit(Xtr, ytr)
-    probs = [model.clf.predict_proba([x])[0][1] for x in Xte]
+    probs = model.clf.predict_proba(Xte)[:, 1]
     auc = roc_auc_score(yte, probs)
     model.save(str(out / "reciprocal.joblib"))
     print(f"Reciprocal model: test ROC-AUC = {auc:.3f}")

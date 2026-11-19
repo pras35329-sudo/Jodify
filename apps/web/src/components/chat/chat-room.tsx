@@ -1,16 +1,27 @@
 "use client";
 
-import { Flag, Lightbulb, Send, ShieldAlert, ShieldX } from "lucide-react";
+import {
+  ArrowLeft,
+  BadgeCheck,
+  Flag,
+  Lightbulb,
+  Loader2,
+  MoreVertical,
+  Send,
+  ShieldAlert,
+  ShieldX,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
+import { Avatar } from "@/components/avatar";
+import { FutureTogether } from "@/components/chat/future-together";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { FutureTogether } from "@/components/chat/future-together";
 import { createClient } from "@/lib/supabase/client";
 import { DOWRY_ACT_INFO, WARNING_COPY, reasonForLabel } from "@/lib/safety";
-import { cn } from "@/lib/utils";
+import { clockTime, cn } from "@/lib/utils";
 import {
   GOODBYE_TEMPLATES,
   STAGE_BLURB,
@@ -29,62 +40,98 @@ type Message = {
   flagged_label?: string | null;
 };
 
+type Other = {
+  id: string;
+  display_name: string | null;
+  photo_url: string | null;
+  photo_blurred: boolean;
+  is_demo: boolean;
+  is_verified: boolean;
+  last_active_at: string | null;
+};
+
+const MAX_LEN = 2000;
+const REPORT_REASONS = [
+  { value: "harassment", label: "Harassment or abuse" },
+  { value: "scam", label: "Scam or asking for money" },
+  { value: "dowry_demand", label: "Dowry or gift demands" },
+  { value: "fake_profile", label: "Fake profile" },
+  { value: "hate_speech", label: "Hate speech" },
+  { value: "nudity", label: "Nudity or sexual content" },
+  { value: "underage", label: "Seems under 18" },
+  { value: "other", label: "Something else" },
+];
+
+function dayLabel(iso: string) {
+  const d = new Date(iso);
+  const today = new Date();
+  const yest = new Date();
+  yest.setDate(today.getDate() - 1);
+  if (d.toDateString() === today.toDateString()) return "Today";
+  if (d.toDateString() === yest.toDateString()) return "Yesterday";
+  return d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+}
+
 export function ChatRoom({
   conversationId,
   meId,
   other,
   initialStage,
   initialStatus,
+  closedByMe,
   sharedInterests,
   initialMessages,
 }: {
   conversationId: string;
   meId: string;
-  other: { id: string; display_name: string | null; photo_url: string | null };
+  other: Other;
   initialStage: Stage;
   initialStatus: string;
+  closedByMe: boolean;
   sharedInterests: string[];
   initialMessages: Message[];
 }) {
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
   const [messages, setMessages] = useState<Message[]>(initialMessages);
   const [reported, setReported] = useState<Set<string>>(new Set());
   const [stage, setStage] = useState<Stage>(initialStage);
   const [status, setStatus] = useState(initialStatus);
+  const [iClosed, setIClosed] = useState(closedByMe);
   const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
+  const [typing, setTyping] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [prompts, setPrompts] = useState<string[] | null>(null);
-  const [showGoodbye, setShowGoodbye] = useState(false);
+  const [panel, setPanel] = useState<"none" | "goodbye" | "menu" | "report">("none");
+  const [notice, setNotice] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const typingTimer = useRef<ReturnType<typeof setTimeout>>();
 
   const closed = status === "closed";
+  const name = other.display_name ?? "your match";
 
   const addMessage = (m: Message) =>
     setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]));
 
-  // Realtime: new messages + conversation (stage/status) updates.
   useEffect(() => {
     const channel = supabase
       .channel(`conversation:${conversationId}`)
       .on(
         "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "messages",
-          filter: `conversation_id=eq.${conversationId}`,
+        { event: "INSERT", schema: "public", table: "messages", filter: `conversation_id=eq.${conversationId}` },
+        (payload) => {
+          const m = payload.new as Message;
+          addMessage(m);
+          if (m.sender_id !== meId) {
+            setTyping(false);
+            supabase.rpc("mark_conversation_read", { p_conversation: conversationId });
+          }
         },
-        (payload) => addMessage(payload.new as Message),
       )
       .on(
         "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "conversations",
-          filter: `id=eq.${conversationId}`,
-        },
+        { event: "UPDATE", schema: "public", table: "conversations", filter: `id=eq.${conversationId}` },
         (payload) => {
           setStage((payload.new as any).stage);
           setStatus((payload.new as any).status);
@@ -94,46 +141,60 @@ export function ChatRoom({
     return () => {
       supabase.removeChannel(channel);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [conversationId]);
+  }, [conversationId, meId, supabase]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages.length]);
+  }, [messages.length, typing]);
+
+  useEffect(() => () => clearTimeout(typingTimer.current), []);
 
   async function send(text: string) {
     const body = text.trim();
-    if (!body || closed) return;
+    if (!body || closed || sending) return;
+    setSending(true);
     setError(null);
-    // Route through moderation (F3/F13).
-    const res = await fetch("/api/chat/send", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ conversation_id: conversationId, body }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setError(data.error ?? "Could not send message."); // e.g. 5-open-chats limit
-      return;
+    try {
+      const res = await fetch("/api/chat/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ conversation_id: conversationId, body }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error ?? "Could not send message.");
+        return;
+      }
+      if (data.message) addMessage(data.message as Message);
+      setDraft("");
+      setPrompts(null);
+      if (other.is_demo) {
+        setTyping(true);
+        clearTimeout(typingTimer.current);
+        typingTimer.current = setTimeout(() => setTyping(false), 25000);
+      }
+    } catch {
+      setError("You seem to be offline. Your message wasn't sent.");
+    } finally {
+      setSending(false);
     }
-    if (data.message) addMessage(data.message as Message);
-    setDraft("");
   }
 
-  async function report(m: Message) {
-    const reason = reasonForLabel(m.flagged_label ?? "other");
+  async function report(m: Message | null, reason?: string) {
     const { error } = await supabase.from("reports").insert({
       reporter_id: meId,
       reported_user_id: other.id,
-      message_id: m.id,
-      reason,
+      message_id: m?.id ?? null,
+      reason: reason ?? reasonForLabel(m?.flagged_label ?? "other"),
     });
-    if (!error) setReported((prev) => new Set(prev).add(m.id));
+    if (error) return setError(error.message);
+    if (m) setReported((prev) => new Set(prev).add(m.id));
+    setPanel("none");
+    setNotice("Thanks — our moderators will review this. You can also block them.");
   }
 
   async function block() {
-    if (!confirm(`Block ${other.display_name ?? "this person"}? They won't be able to reach you.`))
-      return;
+    if (!confirm(`Block ${name}? They won't be able to message or see you.`)) return;
     await supabase.from("blocks").insert({ blocker_id: meId, blocked_id: other.id });
     await supabase
       .from("conversations")
@@ -146,7 +207,7 @@ export function ChatRoom({
   async function advanceStage() {
     const nxt = nextStage(stage);
     if (!nxt) return;
-    setStage(nxt); // optimistic
+    setStage(nxt);
     await supabase.from("conversations").update({ stage: nxt }).eq("id", conversationId);
   }
 
@@ -156,110 +217,153 @@ export function ChatRoom({
       const res = await fetch("/api/conversation/prompts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          stage,
-          shared_interests: sharedInterests,
-          name_b: other.display_name,
-        }),
+        body: JSON.stringify({ stage, shared_interests: sharedInterests, name_b: other.display_name }),
       });
       const data = await res.json();
       setPrompts(data.prompts ?? []);
     } catch {
-      setPrompts([]);
+      setPrompts(null);
+      setError("Couldn't load prompts right now.");
     }
   }
 
   async function sayGoodbye(text: string) {
     await send(text);
-    await supabase
+    const { error } = await supabase
       .from("conversations")
       .update({ status: "closed", closed_by: meId, closed_reason: "polite_closure" })
       .eq("id", conversationId);
+    if (error) return setError(error.message);
     setStatus("closed");
-    setShowGoodbye(false);
+    setIClosed(true);
+    setPanel("none");
   }
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full flex-col bg-background">
       {/* Header */}
-      <div className="flex items-center justify-between gap-3 border-b bg-card px-4 py-3">
-        <div className="flex items-center gap-3">
-          <div className="h-10 w-10 overflow-hidden rounded-full bg-secondary">
-            {other.photo_url && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={other.photo_url} alt="" className="h-full w-full object-cover" />
-            )}
-          </div>
-          <div>
-            <p className="font-semibold leading-tight">{other.display_name ?? "Your match"}</p>
-            <p className="text-xs text-muted-foreground">{STAGE_BLURB[stage]}</p>
-          </div>
+      <div className="flex items-center gap-2 border-b bg-card px-2 py-2.5 sm:px-4">
+        <Link href="/chats" className="rounded-full p-2 hover:bg-accent" aria-label="Back to chats">
+          <ArrowLeft className="h-5 w-5" />
+        </Link>
+        <Avatar name={other.display_name} url={other.photo_url} blurred={other.photo_blurred} size={40} />
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-1.5 truncate font-semibold leading-tight">
+            {name}
+            {other.is_verified && <BadgeCheck className="h-4 w-4 shrink-0 text-sky-500" aria-label="Verified" />}
+            {other.is_demo && <Badge variant="outline" className="shrink-0">Demo</Badge>}
+          </p>
+          <p className="truncate text-xs text-muted-foreground">
+            {typing ? "typing…" : STAGE_BLURB[stage]}
+          </p>
         </div>
-        <div className="flex items-center gap-1">
-          <FutureTogether conversationId={conversationId} />
-          <Button variant="ghost" size="sm" onClick={block} title="Block">
-            <ShieldX className="h-4 w-4" />
+        <FutureTogether conversationId={conversationId} />
+        <div className="relative">
+          <Button variant="ghost" size="icon" aria-label="More options" onClick={() => setPanel(panel === "menu" ? "none" : "menu")}>
+            <MoreVertical className="h-5 w-5" />
           </Button>
-          <Link href="/chats" className="text-sm text-muted-foreground hover:text-foreground">
-            All chats
-          </Link>
+          {panel === "menu" && (
+            <div className="absolute right-0 z-20 mt-1 w-52 rounded-xl border bg-popover p-1.5 shadow-lg">
+              <button
+                type="button"
+                onClick={() => setPanel("report")}
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-accent"
+              >
+                <Flag className="h-4 w-4" /> Report {other.display_name ?? "user"}
+              </button>
+              <button
+                type="button"
+                onClick={block}
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-destructive hover:bg-accent"
+              >
+                <ShieldX className="h-4 w-4" /> Block
+              </button>
+            </div>
+          )}
+          {panel === "report" && (
+            <div className="absolute right-0 z-20 mt-1 w-64 rounded-xl border bg-popover p-1.5 shadow-lg">
+              <p className="px-3 py-1.5 text-xs text-muted-foreground">Why are you reporting {name}?</p>
+              {REPORT_REASONS.map((r) => (
+                <button
+                  key={r.value}
+                  type="button"
+                  onClick={() => report(null, r.value)}
+                  className="block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-accent"
+                >
+                  {r.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
       {/* Stage stepper (F11) */}
-      <div className="flex items-center gap-2 border-b bg-secondary/30 px-4 py-2">
+      <div className="flex items-center gap-2 overflow-x-auto border-b bg-secondary/30 px-4 py-2">
         {STAGES.map((s) => (
           <Badge key={s} variant={s === stage ? "default" : "outline"}>
             {STAGE_LABELS[s]}
           </Badge>
         ))}
         {nextStage(stage) && !closed && (
-          <Button variant="ghost" size="sm" className="ml-auto" onClick={advanceStage}>
+          <Button variant="ghost" size="sm" className="ml-auto shrink-0" onClick={advanceStage}>
             Move to {STAGE_LABELS[nextStage(stage)!]} →
           </Button>
         )}
       </div>
 
       {/* Messages */}
-      <div className="flex-1 space-y-2 overflow-y-auto p-4">
+      <div className="flex-1 space-y-1.5 overflow-y-auto p-4">
         {messages.length === 0 && (
-          <p className="mt-6 text-center text-sm text-muted-foreground">
-            You matched! Say hello — or tap{" "}
-            <span className="font-medium">Suggest a prompt</span> below.
-          </p>
+          <div className="mx-auto mt-8 max-w-sm text-center">
+            <Avatar name={other.display_name} url={other.photo_url} blurred={other.photo_blurred} size={72} className="mx-auto" />
+            <p className="mt-3 font-semibold">You and {name} matched</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {sharedInterests.length
+                ? `You both like ${sharedInterests.slice(0, 2).join(" and ")} — a great place to start.`
+                : "Say hello, or tap “Suggest a prompt” below."}
+            </p>
+          </div>
         )}
-        {messages.map((m) => {
+        {messages.map((m, idx) => {
           const mine = m.sender_id === meId;
+          const prev = messages[idx - 1];
+          const newDay = !prev || new Date(prev.created_at).toDateString() !== new Date(m.created_at).toDateString();
           const warn =
-            m.flagged && !mine && m.flagged_label
-              ? WARNING_COPY[m.flagged_label] ?? WARNING_COPY.toxicity
-              : null;
+            m.flagged && !mine && m.flagged_label ? WARNING_COPY[m.flagged_label] ?? WARNING_COPY.toxicity : null;
           return (
             <div key={m.id} className="space-y-1">
+              {newDay && (
+                <p className="py-2 text-center text-xs font-medium text-muted-foreground">{dayLabel(m.created_at)}</p>
+              )}
               <div className={cn("flex", mine ? "justify-end" : "justify-start")}>
                 <div
                   className={cn(
-                    "max-w-[75%] rounded-2xl px-3.5 py-2 text-sm",
-                    mine
-                      ? "rounded-br-sm bg-primary text-primary-foreground"
-                      : "rounded-bl-sm bg-secondary",
+                    "max-w-[78%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-sm",
+                    mine ? "rounded-br-sm bg-primary text-primary-foreground" : "rounded-bl-sm bg-secondary",
                   )}
                 >
                   {m.body}
+                  <span
+                    className={cn(
+                      "ml-2 inline-block translate-y-0.5 text-[10px]",
+                      mine ? "text-primary-foreground/70" : "text-muted-foreground",
+                    )}
+                  >
+                    {clockTime(m.created_at)}
+                  </span>
                 </div>
               </div>
 
               {/* F3 / F13 — private warning to the recipient */}
               {warn && (
-                <div className="mr-auto max-w-[85%] rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+                <div className="mr-auto max-w-[85%] rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
                   <div className="flex items-center gap-1.5 font-medium text-amber-700 dark:text-amber-300">
                     <ShieldAlert className="h-4 w-4" />
                     {warn.title}
                   </div>
                   <p className="mt-1 text-muted-foreground">{warn.body}</p>
-                  {m.flagged_label === "dowry" && (
-                    <p className="mt-1 text-xs text-muted-foreground">{DOWRY_ACT_INFO}</p>
-                  )}
+                  {m.flagged_label === "dowry" && <p className="mt-1 text-xs text-muted-foreground">{DOWRY_ACT_INFO}</p>}
                   <button
                     type="button"
                     onClick={() => report(m)}
@@ -274,13 +378,27 @@ export function ChatRoom({
             </div>
           );
         })}
+        {typing && (
+          <div className="flex justify-start">
+            <div className="flex gap-1 rounded-2xl rounded-bl-sm bg-secondary px-4 py-3">
+              {[0, 1, 2].map((i) => (
+                <span
+                  key={i}
+                  className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted-foreground"
+                  style={{ animationDelay: `${i * 150}ms` }}
+                />
+              ))}
+            </div>
+          </div>
+        )}
         <div ref={bottomRef} />
       </div>
 
-      {/* Prompt suggestions */}
-      {prompts && prompts.length > 0 && !closed && (
+      {prompts && !closed && (
         <div className="border-t bg-accent/30 p-3">
-          <p className="mb-2 text-xs font-medium text-muted-foreground">Suggested prompts</p>
+          <p className="mb-2 text-xs font-medium text-muted-foreground">
+            {prompts.length ? "Tap a prompt to use it" : "Finding prompts…"}
+          </p>
           <div className="flex flex-wrap gap-2">
             {prompts.map((p, i) => (
               <button
@@ -296,38 +414,37 @@ export function ChatRoom({
         </div>
       )}
 
-      {error && <p className="px-4 pt-2 text-sm text-destructive">{error}</p>}
+      {(error || notice) && (
+        <p className={cn("px-4 pt-2 text-sm", error ? "text-destructive" : "text-muted-foreground")}>
+          {error ?? notice}
+        </p>
+      )}
 
-      {/* Composer / closed state */}
       {closed ? (
         <div className="border-t bg-card p-4 text-center text-sm text-muted-foreground">
-          This conversation has been closed.
+          {iClosed
+            ? "You closed this conversation. Thank you for saying goodbye kindly."
+            : `${name} closed this conversation kindly. Wishing you the best — there are new people tomorrow.`}
         </div>
       ) : (
-        <div className="border-t bg-card p-3">
+        <div className="border-t bg-card p-3" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
           <div className="mb-2 flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={loadPrompts}>
               <Lightbulb className="h-4 w-4" /> Suggest a prompt
             </Button>
             <div className="relative ml-auto">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setShowGoodbye((v) => !v)}
-              >
+              <Button variant="ghost" size="sm" onClick={() => setPanel(panel === "goodbye" ? "none" : "goodbye")}>
                 End politely
               </Button>
-              {showGoodbye && (
-                <div className="absolute bottom-10 right-0 z-10 w-72 rounded-lg border bg-popover p-2 shadow-md">
-                  <p className="px-1 pb-1 text-xs text-muted-foreground">
-                    A respectful goodbye beats going quiet.
-                  </p>
+              {panel === "goodbye" && (
+                <div className="absolute bottom-10 right-0 z-10 w-72 rounded-xl border bg-popover p-2 shadow-lg">
+                  <p className="px-1 pb-1 text-xs text-muted-foreground">A respectful goodbye beats going quiet.</p>
                   {GOODBYE_TEMPLATES.map((t) => (
                     <button
                       key={t.label}
                       type="button"
                       onClick={() => sayGoodbye(t.text)}
-                      className="block w-full rounded px-2 py-1.5 text-left text-sm hover:bg-accent"
+                      className="block w-full rounded-lg px-2 py-1.5 text-left text-sm hover:bg-accent"
                     >
                       {t.label}
                     </button>
@@ -343,21 +460,30 @@ export function ChatRoom({
               send(draft);
             }}
           >
-            <textarea
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  send(draft);
-                }
-              }}
-              rows={1}
-              placeholder="Write a message…"
-              className="max-h-32 flex-1 resize-none rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
-            <Button type="submit" size="icon" disabled={!draft.trim()}>
-              <Send className="h-4 w-4" />
+            <div className="relative flex-1">
+              <textarea
+                value={draft}
+                maxLength={MAX_LEN}
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    send(draft);
+                  }
+                }}
+                rows={1}
+                placeholder={`Message ${other.display_name ?? ""}…`}
+                aria-label="Message"
+                className="max-h-32 w-full resize-none rounded-xl border border-input bg-background px-3 py-2.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
+              {draft.length > MAX_LEN - 200 && (
+                <span className="absolute bottom-1 right-2 text-[10px] text-muted-foreground">
+                  {draft.length}/{MAX_LEN}
+                </span>
+              )}
+            </div>
+            <Button type="submit" size="icon" disabled={!draft.trim() || sending} aria-label="Send">
+              {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             </Button>
           </form>
         </div>

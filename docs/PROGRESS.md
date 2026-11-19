@@ -4,6 +4,80 @@ A running record of what's built, phase by phase. Updated at the end of each pha
 
 ---
 
+## Phase 14 — Real-world hardening, Matching v3, UI/UX ✅ (in review)
+
+A full audit of the finished app found real bugs: privacy leaks, security holes,
+broken flows and algorithm flaws. All are fixed and covered by tests.
+
+**14A · Security & privacy** (migrations `0014`–`0017`)
+- 🔴 `profiles` was readable in full (DOB, full name, religion, caste) by **any**
+  signed-in user → raw rows are now owner/admin only; others are read through the
+  new **`profile_cards`** view (age, not DOB; no caste/religion/full name/workplace),
+  filtered by `can_view_profile()` (suggested to you, matched, liked you, family).
+- 🔴 Chat moderation could be bypassed by inserting into `messages` directly →
+  the moderated `/api/chat/send` route is now the only writer.
+- 🔴 A participant could rewrite a match's `user_a/user_b` (forge a match with a
+  stranger) and mark "we're together" alone → matches are changed only via
+  definer RPCs; Couple Mode needs **both** people (`request_couple`).
+- 🔴 Users could self-grant a "Verified" badge, un-hide their own NSFW-flagged
+  photo, and reopen a chat the other person closed → DB triggers prevent all three.
+- 🟠 Saved-but-never-enforced privacy settings now work: **photo blur until match**
+  (server-side signing; no URL ever reaches the browser), **discreet mode** (only
+  people you liked can see you), **hide from my city / workplace**.
+- 🟠 Gender history no longer leaks on cards (trans women shown as women unless the
+  user opts in); matching treats "women" as including trans women (inclusive).
+- 🟠 `match_candidates` could be called for other users; `acceptable_intents` was
+  ignored; couples stayed in discovery; its semantic `ORDER BY` silently sorted by
+  a NULL plpgsql variable (name clash) → all fixed.
+- 🟠 User reports never reached moderators → reports route into the admin queue;
+  3 distinct reporters auto-pause a profile. Admins now see the message text,
+  flagged photo, or selfie-vs-photo side by side, and actions really act.
+- ML service now requires a shared `ML_SERVICE_KEY` (its endpoints accept user ids).
+- **Data rights (India DPDP Act 2023):** download my data (JSON) + delete account.
+
+**14B · Matching engine v3** (research-grounded — see viva notes §19–§23)
+- Blueprint: per-field compatibility tables + importance + hard-clash penalty.
+  Fixed a logic bug: "my side" + "their side" for caring for parents *agree*.
+- Conflict style re-scored from Gottman's 5-type study (same-style stable;
+  volatile × avoidant = demand–withdraw, the riskiest).
+- Personality weight 0.13 → 0.06 (Dyrenforth et al. 2010: similarity < 0.5% of
+  satisfaction); IDF-weighted interests; new soft **life-goals** component.
+- Observed reciprocity (they already liked you ⇒ P = 1), CF only for known users,
+  private responsiveness factor (F10). Liked/passed cards no longer reappear.
+- **ECDA daily batch** (Sekiya et al. 2026): exposure-constrained deferred
+  acceptance on δ = P(u→v)·P(v→u) with receiver budgets in *expected likes*.
+  Live data: likes Gini **0.306 → 0.195**, effective matches **75.2 → 76.6**.
+- Real **sentence-transformers** embeddings (MiniLM, 384-d) — computed on
+  onboarding finish and profile save; training bios embedded too.
+- LLM: dead Groq/Gemini models replaced; automatic fallback across providers.
+- **Demo personas**: labelled seed profiles like back via the reciprocal model
+  and chat in character (with guardrails), so one tester can exercise everything.
+
+**14C · Product & UX**
+- New design system: **Fraunces** (display) + **Plus Jakarta Sans** (UI) +
+  Noto Sans Devanagari; ivory/ruby/marigold palette; aubergine dark mode.
+- App shell: desktop top bar + mobile bottom tabs with live badges and new-message
+  toasts; Home dashboard with profile strength; redesigned landing + split login.
+- Matches: **Likes you** / **Today** / **Waiting on them**, undo pass, photo
+  carousel, 3-state Blueprint view, "worth talking about" notes.
+- Chats: avatars, unread dots, timestamps, read receipts, typing indicator,
+  report/block menu, double-send protection.
+- Onboarding validation + resume; profile hub (photos, bio + AI helper, selfie
+  verification, instant privacy toggles); NSFW photo screening (NudeNet);
+  Safety Centre with India helplines; 404 / error / loading states.
+
+**Testing**
+- ML unit tests **62/62** (11 new: ECDA, Gottman, parents perspective, IDF…).
+- End-to-end smoke tests against the running app as signed-in users:
+  **39/40 + 15/15** (the one "fail" is Next's soft-404 status; UI verified).
+- RLS attack tests with the anon key: all holes confirmed closed.
+
+**How to run** — apply migrations `0014`–`0017`, set `ML_SERVICE_KEY` in both env
+files, `pip install` CPU torch + `sentence-transformers` + `nudenet`, run
+`python train.py`, start both services, then `POST /embed/backfill {"force":true}`.
+
+---
+
 ## Phase 13 — Polish & deploy ✅ (in review)
 
 **Built**

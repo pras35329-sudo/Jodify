@@ -7,16 +7,21 @@ later phases. Keep this file thin; real logic lives in submodules.
 
 from __future__ import annotations
 
+import hmac
+import logging
 import os
-
+import threading
+import time
+from datetime import datetime
 from typing import List, Optional
 
 from dotenv import load_dotenv
 
 load_dotenv()  # read services/ml/.env (Supabase + LLM creds)
 
-from fastapi import FastAPI, HTTPException
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 import embeddings as emb
@@ -43,6 +48,71 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Shared secret between the Next.js server and this service. Endpoints here
+# accept user ids and read the database with the service role, so once deployed
+# they must only answer our own server — never the open internet.
+SERVICE_KEY = os.getenv("ML_SERVICE_KEY", "").strip()
+_PUBLIC_PATHS = {"/", "/health", "/docs", "/redoc", "/openapi.json"}
+
+
+@app.middleware("http")
+async def require_service_key(request: Request, call_next):
+    if SERVICE_KEY and request.method != "OPTIONS" and request.url.path not in _PUBLIC_PATHS:
+        supplied = request.headers.get("x-service-key", "")
+        if not hmac.compare_digest(supplied, SERVICE_KEY):
+            return JSONResponse({"detail": "Forbidden"}, status_code=403)
+    return await call_next(request)
+
+
+# --- Daily batch scheduler -------------------------------------------------
+# Once per day (after BATCH_HOUR local time) build everyone's batch with ECDA.
+# A thread is enough for one instance; a multi-instance deploy would use cron.
+_batch_state = {"last_date": None, "last_result": None, "last_error": None, "running": False}
+BATCH_HOUR = int(os.getenv("BATCH_HOUR", "0"))
+
+
+def _batch_loop() -> None:
+    while True:
+        try:
+            now = datetime.now()
+            today = now.date().isoformat()
+            if (
+                os.getenv("SUPABASE_URL")
+                and _batch_state["last_date"] != today
+                and now.hour >= BATCH_HOUR
+                and not _batch_state["running"]
+            ):
+                _run_batch()
+        except Exception as exc:  # never kill the loop
+            import traceback
+
+            _batch_state["last_error"] = f"{datetime.now().isoformat()} {exc!r}\n{traceback.format_exc()}"
+            logging.getLogger("uvicorn.error").warning("daily batch failed: %r", exc)
+        time.sleep(30 * 60)
+
+
+def _run_batch(dry_run: bool = False, budget: Optional[float] = None) -> dict:
+    import matching
+
+    _batch_state["running"] = True
+    try:
+        kwargs = {"dry_run": dry_run}
+        if budget is not None:
+            kwargs["budget"] = budget
+        result = matching.run_daily_batch(**kwargs)
+        if not dry_run:
+            _batch_state["last_date"] = result["date"]
+            _batch_state["last_result"] = result
+        return result
+    finally:
+        _batch_state["running"] = False
+
+
+@app.on_event("startup")
+def _start_scheduler() -> None:
+    if os.getenv("DISABLE_BATCH_SCHEDULER") != "1":
+        threading.Thread(target=_batch_loop, name="daily-batch", daemon=True).start()
 
 
 class HealthResponse(BaseModel):
@@ -421,18 +491,103 @@ def events_recommend(req: EventRecommendRequest) -> dict:
 
 
 class BackfillRequest(BaseModel):
-    limit: int = 500
+    limit: int = 5000
+    force: bool = False
 
 
 @app.post("/embed/backfill", tags=["matching"])
 def embed_backfill(req: BackfillRequest) -> dict:
-    """Embed profiles missing an embedding. Requires Supabase env."""
+    """Embed profiles missing an embedding (force=true re-embeds everyone, e.g.
+    after switching from the hashing fallback to sentence-transformers)."""
     try:
         import matching
 
-        return matching.backfill_embeddings(limit=req.limit)
+        return matching.backfill_embeddings(limit=req.limit, force=req.force)
     except RuntimeError as e:
         raise HTTPException(status_code=503, detail=str(e))
+
+
+class UserRequest(BaseModel):
+    user_id: str
+
+
+@app.post("/embed/user", tags=["matching"])
+def embed_user(req: UserRequest) -> dict:
+    """Recompute one user's profile embedding (onboarding finish / profile save)."""
+    try:
+        import matching
+
+        return matching.embed_user(req.user_id)
+    except RuntimeError as e:
+        raise HTTPException(status_code=503, detail=str(e))
+
+
+class BatchRequest(BaseModel):
+    dry_run: bool = False
+    budget: Optional[float] = None
+
+
+@app.post("/batch/run", tags=["matching"])
+def batch_run(req: BatchRequest) -> dict:
+    """Build today's batch for everyone with ECDA (exposure-constrained deferred
+    acceptance). dry_run=true only reports ECDA vs one-sided baseline metrics."""
+    if _batch_state["running"]:
+        raise HTTPException(status_code=409, detail="A batch is already running.")
+    try:
+        return _run_batch(dry_run=req.dry_run, budget=req.budget)
+    except RuntimeError as e:
+        raise HTTPException(status_code=503, detail=str(e))
+
+
+@app.get("/batch/status", tags=["matching"])
+def batch_status() -> dict:
+    return {
+        "last_date": _batch_state["last_date"],
+        "running": _batch_state["running"],
+        "last_result": _batch_state["last_result"],
+        "last_error": _batch_state["last_error"],
+    }
+
+
+@app.post("/train/cf", tags=["matching"])
+def train_cf() -> dict:
+    """Retrain collaborative filtering on the live interaction log."""
+    try:
+        import matching
+
+        return matching.train_cf_from_db()
+    except RuntimeError as e:
+        raise HTTPException(status_code=503, detail=str(e))
+
+
+class DemoReactRequest(BaseModel):
+    user_id: str
+    demo_user_id: str
+
+
+@app.post("/demo/react", tags=["demo"])
+def demo_react(req: DemoReactRequest) -> dict:
+    """A demo persona decides (via the reciprocal model) whether to like back."""
+    try:
+        import demo
+
+        return demo.react(req.user_id, req.demo_user_id)
+    except RuntimeError as e:
+        raise HTTPException(status_code=503, detail=str(e))
+
+
+class DemoReplyRequest(BaseModel):
+    conversation_id: str
+    demo_user_id: str
+
+
+@app.post("/demo/reply", tags=["demo"])
+def demo_reply(req: DemoReplyRequest, background: BackgroundTasks) -> dict:
+    """Queue an in-character reply from a demo persona (arrives via Realtime)."""
+    import demo
+
+    background.add_task(demo.reply, req.conversation_id, req.demo_user_id)
+    return {"queued": True}
 
 
 if __name__ == "__main__":

@@ -15,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import math
 import re
+import threading
 from typing import List, Optional, Tuple
 
 DIM = 384
@@ -24,18 +25,26 @@ _model = None          # cached SentenceTransformer, if available
 _backend: Optional[str] = None
 
 
+_lock = threading.Lock()
+
+
 def _try_load_model():
+    """Load once. Locked: the daily-batch thread and request threads can race
+    here, and a half-initialised model must never be observed."""
     global _model, _backend
     if _backend is not None:
         return
-    try:
-        from sentence_transformers import SentenceTransformer  # type: ignore
+    with _lock:
+        if _backend is not None:
+            return
+        try:
+            from sentence_transformers import SentenceTransformer  # type: ignore
 
-        _model = SentenceTransformer(MODEL_NAME)
-        _backend = "sentence-transformers"
-    except Exception:
-        _model = None
-        _backend = "hash-fallback"
+            _model = SentenceTransformer(MODEL_NAME)
+            _backend = "sentence-transformers"
+        except Exception:
+            _model = None
+            _backend = "hash-fallback"
 
 
 def backend() -> str:

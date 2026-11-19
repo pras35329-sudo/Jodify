@@ -28,6 +28,8 @@ FEATURE_NAMES = [
     "financial",
     "conflict",
     "bio_semantic",
+    "life_goals",
+    "hard_conflicts",
     "age_gap",
     "same_city",
     "target_popularity",
@@ -42,7 +44,8 @@ def _jaccard(a, b) -> float:
 
 def pair_features(a: dict, b: dict, target_popularity: float = 0.0) -> List[float]:
     """Directional features for "does A like B" (b is the target)."""
-    bio = scoring.cosine(a.get("bio_embedding"), b.get("bio_embedding"))
+    bio = scoring.semantic_similarity(a.get("bio_embedding"), b.get("bio_embedding"))
+    lg = scoring.life_goals(a, b)
     age_a, age_b = a.get("age"), b.get("age")
     age_gap = (min(abs(age_a - age_b), 15) / 15.0) if age_a and age_b else 0.5
     same_city = 1.0 if a.get("city") and a.get("city") == b.get("city") else 0.0
@@ -50,10 +53,12 @@ def pair_features(a: dict, b: dict, target_popularity: float = 0.0) -> List[floa
         scoring.blueprint_alignment(a, b),
         _jaccard(a.get("values"), b.get("values")),
         scoring.personality_similarity(a, b),
-        _jaccard(a.get("interests"), b.get("interests")),
+        scoring.interest_overlap(a, b),
         scoring.financial_compat(a, b),
         scoring.conflict_compat(a, b),
         bio if bio is not None else 0.5,
+        lg if lg is not None else 0.5,
+        float(len(scoring.hard_conflicts(a, b))),
         age_gap,
         same_city,
         float(target_popularity),
@@ -89,11 +94,24 @@ class ReciprocalModel:
     # --- inference ---
     def p_like(self, a: dict, b: dict, target_popularity: float = 0.0) -> float:
         feats = pair_features(a, b, target_popularity)
-        if self.clf is None:
-            # Fallback: compatibility as a rough like-probability proxy.
+        # Fallback: no model, or one trained on an older feature set.
+        if self.clf is None or getattr(self.clf, "n_features_in_", len(feats)) != len(feats):
             score, _ = scoring.compatibility(a, b)
             return score
         return float(self.clf.predict_proba([feats])[0][1])
+
+    def p_like_batch(self, pairs: List[Tuple[dict, dict, float]]) -> List[float]:
+        """Vectorised p_like for many (a, b, target_popularity) triples.
+
+        One predict_proba call instead of thousands — the daily batch scores
+        every candidate pair in both directions.
+        """
+        if not pairs:
+            return []
+        X = [pair_features(a, b, pop) for a, b, pop in pairs]
+        if self.clf is None or getattr(self.clf, "n_features_in_", len(X[0])) != len(X[0]):
+            return [scoring.compatibility(a, b)[0] for a, b, _ in pairs]
+        return [float(p) for p in self.clf.predict_proba(X)[:, 1]]
 
     def reciprocal(
         self,

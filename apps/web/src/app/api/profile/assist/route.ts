@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { mlFetch } from "@/lib/ml";
 
-const ML_URL = process.env.NEXT_PUBLIC_ML_SERVICE_URL ?? "http://localhost:8000";
 
 /**
  * Proxy for the AI profile helper (F17). Requires an authenticated user so the
@@ -24,7 +24,7 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
 
   try {
-    const res = await fetch(`${ML_URL}/profile/assist`, {
+    const res = await mlFetch(`/profile/assist`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),

@@ -135,6 +135,111 @@ the synthetic seed data (3,000 users, ~118k interactions, 400 survey responses).
 ## 18. Provider-agnostic LLM wrapper — `llm.py`
 - One `generate()` switches between **Gemini / Groq / Ollama** by `LLM_PROVIDER`.
   Every LLM feature has a deterministic fallback, so the app works fully offline.
+- **v3:** if the primary provider fails, it automatically tries the next free
+  provider. Lesson learned: free tiers *retire models* (`llama-3.1-8b-instant`,
+  `gemini-1.5-flash`) — every AI feature had been silently serving templates.
+  "Reasoning" models also spend hidden tokens, so we give the answer headroom.
+
+---
+
+# Phase 14 — Matching v3 (what changed, and the research behind it)
+
+## 19. Life Blueprint v3 — per-field compatibility, not exact match
+- **Before:** two answers were either equal (aligned) or not (mismatch). So
+  "Flexible" clashed with everything, and a career clash counted the same as a
+  surname difference.
+- **Now:** each question has a small compatibility table (e.g. *both work* ×
+  *one at home* = 0.0, *both work* × *flexible* = 0.8) and an **importance**
+  weight (career 1.0 … surname 0.3). Score = importance-weighted average.
+- **Hard clash penalty:** a near-zero answer on an important question multiplies
+  the score by 0.85 — the spec's "heavy mismatches lower the score".
+- **Bug fixed — point of view:** "caring for parents" is answered from *your*
+  side. A: "mostly my side" + B: "mostly their side" both mean A's parents →
+  **agreement**; both saying "my side" is the real conflict. Exact-matching had
+  this exactly backwards.
+- The card shows three states: ✓ aligned · ≈ compatible · ! worth discussing.
+
+## 20. Conflict style — Gottman's typology
+- Gottman's longitudinal study of 73 couples over four years found **three
+  stable types** — validating, volatile and conflict-avoiding — and two unstable
+  ones (hostile, hostile-detached). Stability came from partners *sharing* a
+  style; trouble came from mismatched engagement.
+- So same-style pairs score high, and the worst pair is **volatile × avoidant**
+  (the "demand–withdraw" pattern: one pushes, the other retreats).
+- **Honest caveat:** our questionnaire's "volatile" answers ("snap back", "dig
+  in") include escalation, and we can't measure the high warmth that keeps
+  Gottman's volatile couples stable — so volatile × volatile is scored *moderate*
+  (0.6), not high.
+
+## 21. Personality — why its weight dropped
+- Dyrenforth et al. (2010, *JPSP*; three national samples of married couples):
+  couple **similarity** explained **< 0.5%** of relationship satisfaction, versus
+  ~6% for your own traits. So similarity now weighs 0.06 (was 0.13).
+- **Ethical choice:** partners' agreeableness / emotional stability *do* predict
+  satisfaction (1–3%), but ranking people *down* for anxiety would penalise users
+  with mental-health challenges — one of the hesitancy causes we exist to address.
+  We deliberately don't use it.
+
+## 22. Interests (IDF) and life goals
+- **IDF weighting** (from information retrieval): idf(t) = ln((N+1)/(df+1)) + 1.
+  Sharing a rare interest ("bouldering") counts more than a common one ("music").
+  Explanations also mention the rarest shared interests first.
+- **Life goals** (new, 14%): soft agreement on marriage timeline (ordinal
+  distance), kids (want × childfree = 0) and intent. Hard filters only remove the
+  extremes; this ranks the in-between.
+
+## 23. Daily batch — exposure-constrained deferred acceptance (ECDA)
+- **The congestion problem:** if everyone sees their own top-5, a few popular
+  people appear in hundreds of batches and get more likes than they can answer
+  (wasted), while others are barely seen (Tomita et al.; Kumari et al.).
+- **Method** (simplified from Sekiya et al., 2026, arXiv 2602.19689 — their
+  Theorem 2 form): score every directed pair by match probability
+  **δ(u,v) = P(u likes v) · P(v likes u)**, sort descending, and show v to u only
+  while u has a free slot (5/day) **and** v's daily budget of *expected likes*
+  (Σ P(u likes v) over everyone shown v ≤ 2.5) isn't used up. A fill pass makes
+  sure nobody gets an empty day.
+- **Why it handles LGBTQ+ users:** pairs are *directed*, so no bipartite
+  "men vs women" split is needed — classic Gale–Shapley assumes two sides.
+- **Results on our live data (165 people, 2,019 pairs):**
+
+  | metric | one-sided top-5 | ECDA |
+  |---|---|---|
+  | likes inequality (Gini) | 0.306 | **0.195** |
+  | effective matches (congestion-discounted) | 75.2 | **76.6** |
+  | raw expected matches | 117.7 | 114.3 |
+
+  Same pattern as the paper: slightly fewer *raw* predicted matches, but likes
+  spread far more fairly and more of them can actually be answered. "Effective"
+  uses the paper's discount δ* = ((1 − e^(−μ)) / μ) · δ for a person expecting μ matches.
+- **Honest differences from the paper:** integral (show / don't show) instead of
+  fractional assignment; no login-probability term; extra fill pass; the paper
+  does not claim stability, so Gale–Shapley (§8) remains our stability check.
+- Hitsch, Hortaçsu & Ariely (2010, *AER*) found Gale–Shapley-style stable
+  matching predicts real online-dating outcomes well — the basis for using
+  deferred acceptance at all.
+
+## 24. Observed reciprocity, CF and responsiveness
+- If someone **already liked you**, P(they like you) = 1 — observed beats predicted.
+  They're also never cut off by the 40-candidate fan-out.
+- CF is used only when the model knows both people (unknown ids scored a constant
+  0.5 for everyone, which only flattened the ranking); it retrains nightly on live likes.
+- Private responsiveness (F10) nudges relevance by ±5% once someone has ≥3 replies.
+
+## 25. A note on evaluation honesty
+- The synthetic "ground truth" (`seed/compatibility.py`) that simulates likes was
+  written with the *old* exact-match assumptions, so testing a scorer against it
+  is partly circular. The reciprocal model's AUC stayed ≈ 0.65 (was ≈ 0.66).
+  Synthetic data validates the **pipeline**; validating the **psychology** needs
+  real interaction data — the user-study template exists for that.
+
+## 26. Security model (Phase 14A) in one paragraph
+- Postgres Row Level Security is the real gatekeeper. Your own `profiles` row is
+  readable only by you; everyone else is read through the `profile_cards` view,
+  which shows safe fields only for people you have a reason to see. Photos are
+  private files signed server-side *after* the database says you may see them
+  (blur-until-match). Chat messages can only be written by the moderated server
+  route. Matches, verification badges and photo flags can't be changed by users
+  directly — only through checked functions and triggers.
 
 ---
 

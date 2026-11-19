@@ -3,10 +3,10 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { mlFetch } from "@/lib/ml";
 
 export const dynamic = "force-dynamic";
 
-const ML_URL = process.env.NEXT_PUBLIC_ML_SERVICE_URL ?? "http://localhost:8000";
 
 /**
  * Future Together Simulator (F1). Only available to the two people in a mutual
@@ -78,7 +78,7 @@ export async function POST(req: Request) {
   };
 
   try {
-    const res = await fetch(`${ML_URL}/simulate-future`, {
+    const res = await mlFetch(`/simulate-future`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ a: build(user.id), b: build(otherId), use_llm: true }),

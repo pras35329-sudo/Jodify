@@ -1,16 +1,12 @@
 "use client";
 
+import { Heart } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createClient } from "@/lib/supabase/client";
@@ -110,17 +106,22 @@ export default function LoginPage() {
 
   return (
     <Shell>
-      <Card className="w-full max-w-md">
-        <CardHeader>
-          <CardTitle>Welcome to Jodify</CardTitle>
-          <CardDescription>
-            {mode === "signin" ? "Sign in to your account." : "Create your account."}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+      <div className="w-full max-w-sm animate-fade-up">
+        <div className="mb-8">
+          <h1 className="text-4xl leading-tight">
+            {mode === "signin" ? "Welcome back" : "Begin, gently"}
+          </h1>
+          <p className="mt-2 text-muted-foreground">
+            {mode === "signin"
+              ? "Sign in to see today's thoughtful matches."
+              : "Create your account — it's free, and you're always in control."}
+          </p>
+        </div>
+        <div>
           <Button
             type="button"
             variant="outline"
+            size="lg"
             className="w-full"
             onClick={signInWithGoogle}
             disabled={loading}
@@ -161,7 +162,7 @@ export default function LoginPage() {
                 onChange={(e) => setPassword(e.target.value)}
               />
             </div>
-            <Button type="submit" className="w-full" disabled={loading}>
+            <Button type="submit" size="lg" className="w-full" disabled={loading}>
               {loading ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}
             </Button>
           </form>
@@ -188,10 +189,20 @@ export default function LoginPage() {
             </button>
           </div>
 
-          {notice && <p className="mt-4 text-sm text-muted-foreground">{notice}</p>}
-          {error && <p className="mt-4 text-sm text-destructive">{error}</p>}
-        </CardContent>
-      </Card>
+          {notice && (
+            <p className="mt-4 rounded-xl bg-accent/60 p-3 text-sm text-accent-foreground">{notice}</p>
+          )}
+          {error && (
+            <p role="alert" className="mt-4 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+              {error}
+            </p>
+          )}
+          <p className="mt-8 text-xs leading-relaxed text-muted-foreground">
+            By continuing you confirm you&apos;re 18+ and agree to treat everyone with respect.
+            Read our <Link href="/safety" className="underline hover:text-foreground">Safety Centre</Link>.
+          </p>
+        </div>
+      </div>
     </Shell>
   );
 }
@@ -231,8 +242,42 @@ function GoogleIcon({ className }: { className?: string }) {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-secondary/30 p-4">
-      {children}
+    <main className="grid min-h-dvh bg-background lg:grid-cols-[1.05fr_1fr]">
+      {/* Brand panel (desktop) */}
+      <aside className="relative hidden overflow-hidden bg-[hsl(330_25%_11%)] p-12 text-[hsl(30_30%_95%)] lg:flex lg:flex-col lg:justify-between">
+        <div className="absolute inset-0 bg-aurora opacity-90" />
+        <div className="absolute inset-0 bg-grain opacity-30" />
+        <Link href="/" className="relative flex items-center gap-2">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+            <Heart className="h-4 w-4 fill-current" />
+          </span>
+          <span className="font-display text-xl font-semibold">Jodify</span>
+        </Link>
+        <div className="relative max-w-md">
+          <p className="font-display text-4xl leading-tight">
+            &ldquo;A few thoughtful people a day — each with a <em className="text-gold">reason</em>.&rdquo;
+          </p>
+          <ul className="mt-8 space-y-3 text-sm text-[hsl(30_20%_78%)]">
+            {["Every match explains why it was suggested", "No dowry, ever — demands are flagged in chat", "All genders and orientations, privately"].map((t) => (
+              <li key={t} className="flex items-center gap-2.5">
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white/10 text-gold">✓</span>
+                {t}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <p className="relative text-xs text-[hsl(30_15%_60%)]">An academic research demo · free and open tools</p>
+      </aside>
+
+      {/* Form */}
+      <div className="flex flex-col">
+        <div className="flex items-center justify-between p-4 lg:hidden">
+          <Link href="/" className="font-display text-xl font-semibold">Jodify</Link>
+        </div>
+        <div className="flex flex-1 items-center justify-center bg-aurora px-5 py-10 lg:bg-none">
+          {children}
+        </div>
+      </div>
     </main>
   );
 }

@@ -1,8 +1,19 @@
 "use client";
 
-import { ChevronDown, Heart, HeartHandshake, X } from "lucide-react";
+import {
+  BadgeCheck,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Heart,
+  Lock,
+  MapPin,
+  Sparkles,
+  X,
+} from "lucide-react";
 import { useState } from "react";
 
+import { Avatar } from "@/components/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -14,8 +25,13 @@ import {
   BP_LIVING,
   BP_PARENTS,
   BP_SURNAME,
+  DIETS,
   GENDERS,
+  INTENTS,
+  KIDS,
+  PRONOUNS,
   RELOCATION,
+  TIMELINES,
   labelOf,
   type Option,
 } from "@/lib/profile";
@@ -30,10 +46,14 @@ const BP_OPTIONS: Record<string, Option[]> = {
   caring_for_parents: BP_PARENTS,
 };
 
+type BpStatus = "aligned" | "flexible" | "mismatch";
+
 export type MatchCardData = {
   candidate_id: string;
   score: number;
   explanation: string;
+  worth_discussing?: string[];
+  liked_you?: boolean;
   components?: Record<string, number>;
   blueprint_comparison: {
     field: string;
@@ -41,18 +61,38 @@ export type MatchCardData = {
     a: string;
     b: string;
     aligned: boolean;
+    status?: BpStatus;
   }[];
   profile: {
     display_name: string | null;
     age: number | null;
     city: string | null;
     gender: string | null;
+    gender_self_describe?: string | null;
+    pronouns?: string | null;
+    pronouns_custom?: string | null;
     profession: string | null;
+    education?: string | null;
     interests: string[];
     bio: string | null;
+    diet?: string | null;
+    height_cm?: number | null;
+    relationship_intent?: string | null;
+    marriage_timeline?: string | null;
+    kids?: string | null;
     no_dowry_pledge: boolean;
-    photo_url: string | null;
+    is_demo: boolean;
+    is_verified: boolean;
+    last_active_at?: string | null;
+    photo_urls: string[];
+    photo_blurred: boolean;
   };
+};
+
+const STATUS_STYLE: Record<BpStatus, { icon: string; cls: string; text: string }> = {
+  aligned: { icon: "✓", cls: "text-emerald-600 dark:text-emerald-400", text: "Aligned" },
+  flexible: { icon: "≈", cls: "text-sky-600 dark:text-sky-400", text: "Compatible" },
+  mismatch: { icon: "!", cls: "text-amber-600 dark:text-amber-400", text: "Worth discussing" },
 };
 
 function CompatBar({ label, value }: { label: string; value?: number }) {
@@ -62,11 +102,70 @@ function CompatBar({ label, value }: { label: string; value?: number }) {
     <div>
       <div className="mb-0.5 flex justify-between text-xs">
         <span className="text-muted-foreground">{label}</span>
-        <span className="font-medium">{pct}%</span>
+        <span className="font-medium tabular-nums">{pct}%</span>
       </div>
       <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary">
         <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
       </div>
+    </div>
+  );
+}
+
+function activity(lastActive?: string | null) {
+  if (!lastActive) return null;
+  const h = (Date.now() - new Date(lastActive).getTime()) / 36e5;
+  if (h < 24) return "Active today";
+  if (h < 24 * 7) return "Active this week";
+  return null;
+}
+
+function Photos({ urls, blurred, name }: { urls: string[]; blurred: boolean; name: string | null }) {
+  const [i, setI] = useState(0);
+  if (urls.length === 0) {
+    return (
+      <div className="flex aspect-[4/5] w-full flex-col items-center justify-center gap-3 bg-gradient-to-br from-primary/15 via-accent to-secondary">
+        {blurred ? (
+          <>
+            <Lock className="h-8 w-8 text-primary/70" />
+            <p className="max-w-[16rem] text-center text-sm text-muted-foreground">
+              Photos unlock when you both like each other.
+            </p>
+          </>
+        ) : (
+          <Avatar name={name} size={96} />
+        )}
+      </div>
+    );
+  }
+  return (
+    <div className="relative aspect-[4/5] w-full bg-secondary">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={urls[i]} alt={`${name ?? "Match"} photo ${i + 1}`} className="h-full w-full object-cover" />
+      {urls.length > 1 && (
+        <>
+          <div className="absolute inset-x-3 top-2 flex gap-1">
+            {urls.map((_, k) => (
+              <span key={k} className={cn("h-1 flex-1 rounded-full", k === i ? "bg-white" : "bg-white/40")} />
+            ))}
+          </div>
+          <button
+            type="button"
+            aria-label="Previous photo"
+            onClick={() => setI((x) => (x - 1 + urls.length) % urls.length)}
+            className="absolute inset-y-0 left-0 flex w-1/3 items-center justify-start pl-2 text-white/0 hover:text-white/90"
+          >
+            <ChevronLeft className="h-6 w-6 drop-shadow" />
+          </button>
+          <button
+            type="button"
+            aria-label="Next photo"
+            onClick={() => setI((x) => (x + 1) % urls.length)}
+            className="absolute inset-y-0 right-0 flex w-1/3 items-center justify-end pr-2 text-white/0 hover:text-white/90"
+          >
+            <ChevronRight className="h-6 w-6 drop-shadow" />
+          </button>
+        </>
+      )}
     </div>
   );
 }
@@ -83,56 +182,108 @@ export function MatchCard({
   busy: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [bioOpen, setBioOpen] = useState(false);
   const p = data.profile;
   const pct = Math.round(data.score * 100);
+  const pronoun = p.pronouns === "custom" ? p.pronouns_custom : labelOf(PRONOUNS, p.pronouns);
+  const gender = p.gender === "self_describe" ? p.gender_self_describe : labelOf(GENDERS, p.gender);
+  const active = activity(p.last_active_at);
+  const statusOf = (r: MatchCardData["blueprint_comparison"][number]): BpStatus =>
+    r.status ?? (r.aligned ? "aligned" : "mismatch");
+  const facts = [
+    labelOf(INTENTS, p.relationship_intent),
+    p.marriage_timeline ? `Marriage: ${labelOf(TIMELINES, p.marriage_timeline)}` : null,
+    labelOf(KIDS, p.kids),
+    labelOf(DIETS, p.diet),
+    p.height_cm ? `${p.height_cm} cm` : null,
+    p.education,
+  ].filter(Boolean) as string[];
 
   return (
-    <Card className="overflow-hidden">
-      <div className="aspect-[4/3] w-full bg-secondary">
-        {p.photo_url ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={p.photo_url} alt="" className="h-full w-full object-cover" />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center">
-            <HeartHandshake className="h-10 w-10 text-muted-foreground" />
-          </div>
-        )}
+    <Card className="animate-fade-up overflow-hidden rounded-3xl transition-shadow duration-300 hover:shadow-lift">
+      <div className="relative">
+        <Photos urls={p.photo_urls} blurred={p.photo_blurred} name={p.display_name} />
+        <div className="absolute left-3 top-4 flex flex-wrap gap-1.5">
+          {data.liked_you && (
+            <Badge variant="solid">
+              <Sparkles className="mr-1 h-3 w-3" /> Likes you
+            </Badge>
+          )}
+          {p.is_demo && (
+            <Badge variant="glass" title="Synthetic profile for the academic demo">
+              Demo profile
+            </Badge>
+          )}
+        </div>
+        <Badge variant="glass" className="absolute right-3 top-4 text-sm font-semibold">{pct}% match</Badge>
       </div>
 
-      <CardContent className="space-y-3 p-5">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <h3 className="text-lg font-semibold">
-              {p.display_name ?? "Someone"}
-              {p.age != null && (
-                <span className="ml-1.5 font-normal text-muted-foreground">{p.age}</span>
-              )}
-            </h3>
-            <p className="text-sm text-muted-foreground">
-              {[labelOf(GENDERS, p.gender), p.city, p.profession]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
-          </div>
-          <Badge className="shrink-0">{pct}% match</Badge>
+      <CardContent className="space-y-4 p-5">
+        <div>
+          <h3 className="flex flex-wrap items-center gap-1.5 text-2xl">
+            {p.display_name ?? "Someone"}
+            {p.age != null && <span className="font-normal text-muted-foreground">{p.age}</span>}
+            {p.is_verified && <BadgeCheck className="h-5 w-5 text-sky-500" aria-label="Selfie verified" />}
+          </h3>
+          <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
+            {[gender, pronoun].filter(Boolean).join(" · ")}
+            {p.city && (
+              <span className="inline-flex items-center gap-0.5">
+                <MapPin className="h-3.5 w-3.5" /> {p.city}
+              </span>
+            )}
+            {p.profession && <span>· {p.profession}</span>}
+          </p>
+          {active && <p className="mt-0.5 text-xs font-medium text-emerald-600">● {active}</p>}
         </div>
 
-        {/* F18 — explainable match */}
-        <p className="rounded-lg bg-accent/40 p-3 text-sm">{data.explanation}</p>
+        {/* F18 — why you matched */}
+        <div className="rounded-2xl border border-primary/10 bg-gradient-to-br from-accent to-secondary/60 p-3.5 text-sm leading-relaxed">
+          <p>{data.explanation}</p>
+          {data.worth_discussing && data.worth_discussing.length > 0 && (
+            <p className="mt-1.5 text-xs text-muted-foreground">
+              <span className="font-medium text-amber-700 dark:text-amber-300">Worth talking about: </span>
+              {data.worth_discussing.join("; ")}.
+            </p>
+          )}
+        </div>
 
-        {/* F4 / F12 — financial + conflict compatibility (plus values/interests) */}
+        {p.bio && (
+          <div>
+            <p className={cn("text-sm leading-relaxed", !bioOpen && "line-clamp-3")}>{p.bio}</p>
+            {p.bio.length > 160 && (
+              <button type="button" onClick={() => setBioOpen((v) => !v)} className="text-xs font-medium text-primary">
+                {bioOpen ? "Show less" : "Read more"}
+              </button>
+            )}
+          </div>
+        )}
+
+        {facts.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {facts.map((f) => (
+              <Badge key={f} variant="outline" className="font-normal">
+                {f}
+              </Badge>
+            ))}
+          </div>
+        )}
+
+        {/* F4 / F12 — compatibility breakdown */}
         {data.components && (
           <div className="grid grid-cols-2 gap-x-4 gap-y-2">
-            <CompatBar label="Financial" value={data.components.financial} />
-            <CompatBar label="Conflict style" value={data.components.conflict} />
+            <CompatBar label="Life Blueprint" value={data.components.blueprint} />
+            <CompatBar label="Life goals" value={data.components.life_goals} />
             <CompatBar label="Values" value={data.components.values} />
+            <CompatBar label="Conflict style" value={data.components.conflict} />
+            <CompatBar label="Money" value={data.components.financial} />
             <CompatBar label="Interests" value={data.components.interests} />
           </div>
         )}
 
         {p.interests.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
-            {p.interests.slice(0, 6).map((t) => (
+            {p.interests.slice(0, 8).map((t) => (
               <Badge key={t} variant="secondary">
                 {t}
               </Badge>
@@ -142,54 +293,55 @@ export function MatchCard({
 
         {p.no_dowry_pledge && <Badge variant="success">No-dowry pledge</Badge>}
 
-        {/* F2 — blueprint comparison */}
+        {/* F2 — Life Blueprint comparison */}
         {data.blueprint_comparison.length > 0 && (
           <div>
             <button
               type="button"
               onClick={() => setOpen((o) => !o)}
               className="flex items-center gap-1 text-sm font-medium text-primary"
+              aria-expanded={open}
             >
               Life Blueprint comparison
+              <span className="text-xs font-normal text-muted-foreground">
+                ({data.blueprint_comparison.filter((r) => statusOf(r) !== "mismatch").length}/
+                {data.blueprint_comparison.length} compatible)
+              </span>
               <ChevronDown className={cn("h-4 w-4 transition-transform", open && "rotate-180")} />
             </button>
             {open && (
               <ul className="mt-2 space-y-1.5">
-                {data.blueprint_comparison.map((r) => (
-                  <li key={r.field} className="flex items-center gap-2 text-sm">
-                    <span aria-hidden>{r.aligned ? "✅" : "⚠️"}</span>
-                    <span className="text-muted-foreground">{r.label}:</span>
-                    <span>
-                      {labelOf(BP_OPTIONS[r.field] ?? [], r.b) ?? r.b}
-                      {!r.aligned && (
-                        <span className="text-muted-foreground">
-                          {" "}
-                          (you: {labelOf(BP_OPTIONS[r.field] ?? [], r.a) ?? r.a})
-                        </span>
-                      )}
-                    </span>
-                  </li>
-                ))}
+                {data.blueprint_comparison.map((r) => {
+                  const st = STATUS_STYLE[statusOf(r)];
+                  return (
+                    <li key={r.field} className="flex items-start gap-2 text-sm">
+                      <span className={cn("w-4 shrink-0 text-center font-bold", st.cls)} aria-label={st.text}>
+                        {st.icon}
+                      </span>
+                      <span>
+                        <span className="text-muted-foreground">{r.label}: </span>
+                        {labelOf(BP_OPTIONS[r.field] ?? [], r.b) ?? r.b}
+                        {r.a !== r.b && (
+                          <span className="text-muted-foreground">
+                            {" "}
+                            (you: {labelOf(BP_OPTIONS[r.field] ?? [], r.a) ?? r.a})
+                          </span>
+                        )}
+                      </span>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>
         )}
 
         <div className="flex gap-2 pt-1">
-          <Button
-            variant="outline"
-            className="flex-1"
-            onClick={() => onPass(data.candidate_id)}
-            disabled={busy}
-          >
+          <Button variant="outline" size="lg" className="flex-1" onClick={() => onPass(data.candidate_id)} disabled={busy}>
             <X className="h-4 w-4" /> Pass
           </Button>
-          <Button
-            className="flex-1"
-            onClick={() => onLike(data.candidate_id)}
-            disabled={busy}
-          >
-            <Heart className="h-4 w-4" /> Like
+          <Button size="lg" className="flex-1" onClick={() => onLike(data.candidate_id)} disabled={busy}>
+            <Heart className="h-4 w-4" /> {data.liked_you ? "Like back" : "Like"}
           </Button>
         </div>
       </CardContent>

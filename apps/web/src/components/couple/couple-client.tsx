@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { createClient } from "@/lib/supabase/client";
 
 type Checkin = {
+  author_id?: string;
   period_month: string;
   mood: number | null;
   communication_score: number | null;
@@ -21,8 +22,14 @@ type Couple = {
   match_id: string;
   other_name: string | null;
   is_couple: boolean;
+  requested_by: string | null;
   checkins: Checkin[];
 };
+
+function thisMonth() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
+}
 
 const MONTH_FMT = (d: string) =>
   new Date(d).toLocaleDateString(undefined, { month: "short", year: "numeric" });
@@ -85,33 +92,53 @@ function CoupleCard({ meId, couple }: { meId: string; couple: Couple }) {
   const [goals, setGoals] = useState("");
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
 
+  const iRequested = couple.requested_by === meId;
+  const theyRequested = !!couple.requested_by && couple.requested_by !== meId;
+  const doneThisMonth = couple.checkins.some(
+    (k) => k.author_id === meId && k.period_month === thisMonth(),
+  );
+
+  // Both people must confirm (F16) — the RPC records a request, then confirms.
   async function markTogether() {
-    await supabase
-      .from("matches")
-      .update({ is_couple: true, couple_since: new Date().toISOString().slice(0, 10) })
-      .eq("id", couple.match_id);
+    const { data, error } = await supabase.rpc("request_couple", { p_match: couple.match_id });
+    if (error) return setMsg(error.message);
+    setMsg(
+      data === "together"
+        ? "You're officially together — check-ins unlocked. 💛"
+        : `We've asked ${couple.other_name ?? "your partner"} to confirm.`,
+    );
+    router.refresh();
+  }
+
+  async function endCouple() {
+    if (!confirm("Leave Couple Mode? Your check-in history stays private to you both.")) return;
+    await supabase.rpc("end_couple", { p_match: couple.match_id });
     router.refresh();
   }
 
   async function submit() {
     setSaving(true);
-    const month = new Date();
-    const period = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, "0")}-01`;
-    await supabase.from("couple_checkins").insert({
-      match_id: couple.match_id,
-      author_id: meId,
-      period_month: period,
-      mood,
-      communication_score: comm,
-      goals: goals || null,
-      notes: notes || null,
-    });
+    const { error } = await supabase.from("couple_checkins").upsert(
+      {
+        match_id: couple.match_id,
+        author_id: meId,
+        period_month: thisMonth(),
+        mood,
+        communication_score: comm,
+        goals: goals || null,
+        notes: notes || null,
+      },
+      { onConflict: "match_id,author_id,period_month" },
+    );
+    setSaving(false);
+    if (error) return setMsg(error.message);
     setMood(null);
     setComm(null);
     setGoals("");
     setNotes("");
-    setSaving(false);
+    setMsg("Check-in saved for this month.");
     router.refresh();
   }
 
@@ -122,22 +149,47 @@ function CoupleCard({ meId, couple }: { meId: string; couple: Couple }) {
           You &amp; {couple.other_name ?? "your partner"}
         </CardTitle>
         {couple.is_couple ? (
-          <Badge variant="success">
-            <Heart className="mr-1 h-3 w-3" /> Together
-          </Badge>
+          <div className="flex items-center gap-2">
+            <Badge variant="success">
+              <Heart className="mr-1 h-3 w-3" /> Together
+            </Badge>
+            <button
+              type="button"
+              onClick={endCouple}
+              className="text-xs text-muted-foreground hover:text-destructive"
+            >
+              Leave
+            </button>
+          </div>
+        ) : iRequested ? (
+          <Badge variant="outline">Waiting for them to confirm</Badge>
         ) : (
           <Button size="sm" onClick={markTogether}>
-            We&apos;re together
+            {theyRequested ? "Confirm we're together" : "We're together"}
           </Button>
         )}
       </CardHeader>
+
+      {(msg || theyRequested) && (
+        <CardContent className="pt-0">
+          <p className="rounded-lg bg-accent/50 p-3 text-sm">
+            {msg ??
+              `${couple.other_name ?? "Your match"} says you're together — confirm to unlock check-ins. Couples leave discovery.`}
+          </p>
+        </CardContent>
+      )}
 
       {couple.is_couple && (
         <CardContent className="space-y-5">
           <CoupleTrend data={toTrend(couple.checkins)} />
 
           <div className="space-y-4 rounded-lg border p-4">
-            <p className="text-sm font-medium">This month&apos;s check-in</p>
+            <p className="text-sm font-medium">
+              This month&apos;s check-in{" "}
+              {doneThisMonth && (
+                <span className="font-normal text-muted-foreground">(done — saving again updates it)</span>
+              )}
+            </p>
             <Field label="How has your mood in the relationship been?">
               <ScaleInput value={mood} onChange={setMood} lowLabel="Low" highLabel="Great" />
             </Field>
@@ -147,7 +199,7 @@ function CoupleCard({ meId, couple }: { meId: string; couple: Couple }) {
             <Field label="A shared goal for next month" optional>
               <Textarea value={goals} onChange={(e) => setGoals(e.target.value)} rows={2} />
             </Field>
-            <Field label="Private notes" optional>
+            <Field label="A note for both of you (your partner can read it)" optional>
               <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
             </Field>
             <Button onClick={submit} disabled={saving || (mood == null && comm == null)}>

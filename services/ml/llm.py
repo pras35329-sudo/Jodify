@@ -13,7 +13,7 @@ so the demo always works offline. Nothing here needs the database.
 from __future__ import annotations
 
 import os
-from typing import Optional
+from typing import List, Optional
 
 import httpx
 
@@ -28,20 +28,41 @@ def _provider() -> str:
     return os.getenv("LLM_PROVIDER", "").strip().lower()
 
 
+_PROVIDERS = {
+    "gemini": lambda s, u, n: _gemini(s, u, n),
+    "groq": lambda s, u, n: _groq(s, u, n),
+    "ollama": lambda s, u, n: _ollama(s, u, n),
+}
+
+
+def _chain() -> List[str]:
+    """Primary provider first, then any other provider that has a key configured.
+
+    Free tiers rate-limit and models get retired; falling back to a second free
+    provider keeps the AI features live instead of dropping to templates.
+    """
+    primary = _provider()
+    chain = [primary] if primary in _PROVIDERS else []
+    if os.getenv("GROQ_API_KEY") and "groq" not in chain:
+        chain.append("groq")
+    if os.getenv("GEMINI_API_KEY") and "gemini" not in chain:
+        chain.append("gemini")
+    return chain
+
+
 def generate(system: str, user: str, max_tokens: int = 320) -> str:
     """Return a completion string, or raise LLMUnavailable.
 
     Kept synchronous: FastAPI runs sync handlers in a threadpool, and this
     keeps the provider branches easy to read for the viva.
     """
-    provider = _provider()
-    if provider == "gemini":
-        return _gemini(system, user, max_tokens)
-    if provider == "groq":
-        return _groq(system, user, max_tokens)
-    if provider == "ollama":
-        return _ollama(system, user, max_tokens)
-    raise LLMUnavailable(f"No LLM provider configured (LLM_PROVIDER={provider!r}).")
+    errors: List[str] = []
+    for name in _chain():
+        try:
+            return _PROVIDERS[name](system, user, max_tokens)
+        except LLMUnavailable as exc:
+            errors.append(f"{name}: {exc}")
+    raise LLMUnavailable("; ".join(errors) or f"No LLM provider configured (LLM_PROVIDER={_provider()!r}).")
 
 
 # --- Gemini ----------------------------------------------------------------
@@ -49,21 +70,29 @@ def _gemini(system: str, user: str, max_tokens: int) -> str:
     key = os.getenv("GEMINI_API_KEY", "").strip()
     if not key:
         raise LLMUnavailable("GEMINI_API_KEY not set.")
-    model = os.getenv("GEMINI_MODEL", "gemini-1.5-flash")
+    # "-latest" alias: Google keeps it pointed at a live model, so it doesn't
+    # get retired out from under us (gemini-1.5-flash was).
+    model = os.getenv("GEMINI_MODEL", "gemini-flash-latest")
     url = (
         f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     )
     payload = {
         "system_instruction": {"parts": [{"text": system}]},
         "contents": [{"role": "user", "parts": [{"text": user}]}],
-        "generationConfig": {"maxOutputTokens": max_tokens, "temperature": 0.7},
+        # Current Flash models "think" first, and thinking tokens count against
+        # maxOutputTokens — give the visible answer headroom.
+        "generationConfig": {"maxOutputTokens": max_tokens + 1024, "temperature": 0.7},
     }
     try:
         with httpx.Client(timeout=DEFAULT_TIMEOUT) as client:
             r = client.post(url, params={"key": key}, json=payload)
             r.raise_for_status()
             data = r.json()
-        return data["candidates"][0]["content"]["parts"][0]["text"].strip()
+        parts = data["candidates"][0].get("content", {}).get("parts", [])
+        text = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
+        if not text:
+            raise LLMUnavailable("Gemini returned empty content.")
+        return text
     except (httpx.HTTPError, KeyError, IndexError) as exc:
         raise LLMUnavailable(f"Gemini request failed: {exc}") from exc
 

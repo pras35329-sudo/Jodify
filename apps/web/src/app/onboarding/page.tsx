@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import {
@@ -55,10 +56,16 @@ export default async function OnboardingPage() {
   const qmap: Record<string, any> = {};
   for (const row of qa.data ?? []) qmap[row.section] = row.answers ?? {};
 
+  // Google sign-in gives us a name — prefill it so people don't retype it.
+  const meta = (user.user_metadata ?? {}) as Record<string, any>;
+  const googleName: string | null = meta.full_name ?? meta.name ?? null;
+
   const initial: WizardState = {
+    onboarding_completed: !!p.onboarding_completed,
     // profile
-    display_name: p.display_name ?? null,
-    full_name: p.full_name ?? null,
+    display_name: p.display_name ?? (googleName ? googleName.split(" ")[0] : null),
+    full_name: p.full_name ?? googleName,
+    workplace: p.workplace ?? null,
     date_of_birth: p.date_of_birth ?? null,
     bio: p.bio ?? null,
     interests: p.interests ?? [],
@@ -114,6 +121,14 @@ export default async function OnboardingPage() {
 
   return (
     <main className="min-h-dvh bg-secondary/20">
+      <div className="border-b bg-background">
+        <div className="mx-auto flex h-14 max-w-2xl items-center justify-between px-4">
+          <span className="font-display text-xl font-semibold tracking-tight">Jodify</span>
+          <Link href="/account" className="text-sm text-muted-foreground hover:text-foreground">
+            Save &amp; exit
+          </Link>
+        </div>
+      </div>
       <OnboardingWizard userId={user.id} initial={initial} />
     </main>
   );

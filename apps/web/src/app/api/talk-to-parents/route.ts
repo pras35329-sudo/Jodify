@@ -2,10 +2,10 @@ import { NextResponse } from "next/server";
 
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { mlFetch } from "@/lib/ml";
 
 export const dynamic = "force-dynamic";
 
-const ML_URL = process.env.NEXT_PUBLIC_ML_SERVICE_URL ?? "http://localhost:8000";
 
 /** Auth-gated proxy for the Talk-to-parents helper (F8). */
 export async function POST(req: Request) {
@@ -19,7 +19,7 @@ export async function POST(req: Request) {
 
   const body = await req.json().catch(() => ({}));
   try {
-    const res = await fetch(`${ML_URL}/talk-to-parents`, {
+    const res = await mlFetch(`/talk-to-parents`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),

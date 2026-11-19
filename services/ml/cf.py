@@ -82,6 +82,16 @@ class CFModel:
 
         return float(np.dot(self._U[ui], self._V[ii]))
 
+    def knows(self, user_id: Optional[str], item_id: Optional[str]) -> bool:
+        """True only if both ids were in the training data. Unknown ids would
+        score sigmoid(0) = 0.5 for everyone — a constant that only flattens the
+        ranking — so callers skip CF instead."""
+        return (
+            self.backend == "svd"
+            and user_id in self.user_index
+            and item_id in self.item_index
+        )
+
     def score_normalized(self, user_id: str, item_id: str) -> float:
         """Squash the raw dot product to [0,1] with a logistic for blending."""
         import math

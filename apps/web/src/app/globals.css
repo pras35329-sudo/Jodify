@@ -3,71 +3,80 @@
 @tailwind utilities;
 
 /*
- * shadcn/ui design tokens. A warm, respectful palette (rose/plum accent)
- * — intentionally unlike cluttered traditional matrimony sites.
- * Light + dark both defined so Phase 13 dark mode is free.
+ * Jodify design tokens — "warm editorial".
+ * Ivory paper, deep plum ink, a ruby primary and a marigold accent (a quiet
+ * nod to haldi). Deliberately calm and premium — nothing like the cluttered
+ * look of traditional matrimony sites.
  */
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 240 10% 12%;
+    --background: 36 45% 98.5%;
+    --foreground: 330 22% 11%;
 
     --card: 0 0% 100%;
-    --card-foreground: 240 10% 12%;
+    --card-foreground: 330 22% 11%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 240 10% 12%;
+    --popover-foreground: 330 22% 11%;
 
-    --primary: 346 70% 49%;
+    --primary: 346 74% 47%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 340 20% 96%;
-    --secondary-foreground: 240 10% 20%;
+    --secondary: 30 36% 95%;
+    --secondary-foreground: 330 20% 20%;
 
-    --muted: 340 20% 96%;
-    --muted-foreground: 240 5% 45%;
+    --muted: 30 30% 94.5%;
+    --muted-foreground: 330 8% 42%;
 
-    --accent: 275 45% 95%;
-    --accent-foreground: 275 40% 30%;
+    --accent: 345 70% 96%;
+    --accent-foreground: 346 55% 30%;
 
-    --destructive: 0 72% 51%;
+    --gold: 38 92% 52%;
+    --gold-foreground: 30 60% 14%;
+
+    --destructive: 0 72% 50%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 340 15% 90%;
-    --input: 340 15% 90%;
-    --ring: 346 70% 49%;
+    --border: 30 22% 88%;
+    --input: 30 20% 85%;
+    --ring: 346 74% 47%;
+    --shadow: 330 30% 20%;
 
-    --radius: 0.75rem;
+    --radius: 0.875rem;
   }
 
   .dark {
-    --background: 240 10% 8%;
-    --foreground: 0 0% 96%;
+    --background: 330 22% 7%;
+    --foreground: 30 30% 95%;
 
-    --card: 240 10% 11%;
-    --card-foreground: 0 0% 96%;
+    --card: 330 18% 10%;
+    --card-foreground: 30 30% 95%;
 
-    --popover: 240 10% 11%;
-    --popover-foreground: 0 0% 96%;
+    --popover: 330 18% 11%;
+    --popover-foreground: 30 30% 95%;
 
-    --primary: 346 72% 58%;
-    --primary-foreground: 0 0% 100%;
+    --primary: 346 80% 62%;
+    --primary-foreground: 330 30% 8%;
 
-    --secondary: 240 6% 18%;
-    --secondary-foreground: 0 0% 96%;
+    --secondary: 330 14% 15%;
+    --secondary-foreground: 30 30% 92%;
 
-    --muted: 240 6% 18%;
-    --muted-foreground: 240 5% 65%;
+    --muted: 330 12% 15%;
+    --muted-foreground: 330 8% 66%;
 
-    --accent: 275 30% 22%;
-    --accent-foreground: 275 40% 88%;
+    --accent: 346 30% 18%;
+    --accent-foreground: 346 70% 88%;
 
-    --destructive: 0 62% 45%;
+    --gold: 40 90% 60%;
+    --gold-foreground: 30 60% 10%;
+
+    --destructive: 0 65% 52%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 240 6% 20%;
-    --input: 240 6% 20%;
-    --ring: 346 72% 58%;
+    --border: 330 12% 18%;
+    --input: 330 12% 22%;
+    --ring: 346 80% 62%;
+    --shadow: 330 40% 2%;
   }
 }
 
@@ -75,8 +84,72 @@
   * {
     @apply border-border;
   }
+  html {
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
   body {
     @apply bg-background text-foreground;
-    font-feature-settings: "rlig" 1, "calt" 1;
+    font-feature-settings: "ss01" 1, "cv11" 1;
+    text-rendering: optimizeLegibility;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display;
+    font-optical-sizing: auto;
+    font-variation-settings: "SOFT" 60;
+    letter-spacing: -0.015em;
+  }
+  h1 {
+    font-weight: 600;
+  }
+  h2,
+  h3 {
+    font-weight: 600;
+  }
+  ::selection {
+    background: hsl(var(--primary) / 0.18);
+  }
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer utilities {
+  /* Soft brand glow behind hero sections. */
+  .bg-aurora {
+    background:
+      radial-gradient(60rem 30rem at 85% -10%, hsl(var(--primary) / 0.14), transparent 60%),
+      radial-gradient(40rem 26rem at -5% 10%, hsl(var(--gold) / 0.16), transparent 60%),
+      radial-gradient(50rem 30rem at 50% 120%, hsl(var(--primary) / 0.08), transparent 60%);
+  }
+  /* Subtle paper grain for large surfaces. */
+  .bg-grain {
+    background-image: radial-gradient(hsl(var(--foreground) / 0.035) 1px, transparent 1px);
+    background-size: 18px 18px;
+  }
+  .text-gradient {
+    background: linear-gradient(100deg, hsl(var(--primary)), hsl(var(--gold)) 120%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
   }
 }
