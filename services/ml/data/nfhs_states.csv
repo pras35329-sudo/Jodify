@@ -1,0 +1,117 @@
+state,round,median_age_marriage_women,median_age_marriage_men,married_by_18_pct,women_secondary_plus_pct,women_bank_account_pct,women_internet_pct,married_women_employed_pct,total_fertility_rate
+India,NFHS-3,17.4,23,44.5,44.7,,,42.8,2.7
+India,NFHS-4,19,24.5,25.3,60.1,,,30.6,2.2
+India,NFHS-5,18.9,24.9,22.3,65.8,78.6,,31.9,2
+Andaman and Nicobar Islands,NFHS-4,20.5,,17.1,78.6,,,,1.4
+Andaman and Nicobar Islands,NFHS-5,20.9,,16.7,82.7,89.2,,,1.3
+Andhra Pradesh,NFHS-4,17.8,23.8,32.7,52.3,,,,1.8
+Andhra Pradesh,NFHS-5,17.8,23.8,29.6,58.5,81.8,,,1.7
+Andhra Pradesh including Telangana,NFHS-3,15.9,22,54.7,38.4,,,,1.8
+Andhra Pradesh including Telangana,NFHS-4,18,23.8,29.5,55.2,,,,1.8
+Andhra Pradesh including Telangana,NFHS-5,17.8,24,27.1,59.1,82.8,,,1.7
+Arunachal Pradesh,NFHS-3,18,23.9,40.6,40.3,,,,3
+Arunachal Pradesh,NFHS-4,20.1,24.7,27.3,56.6,,,,2.1
+Arunachal Pradesh,NFHS-5,20.5,,18.8,66.1,78.2,,,1.8
+Assam,NFHS-3,18.7,,38,51.9,,,,2.4
+Assam,NFHS-4,20.1,,32.4,63.3,,,,2.2
+Assam,NFHS-5,19.7,,31.9,67.7,78.5,,,1.9
+Bihar,NFHS-3,16.2,21.2,60.3,27.9,,,,4
+Bihar,NFHS-4,17.9,22.4,39,42,,,,3.4
+Bihar,NFHS-5,17.5,22.4,38.7,51,76.7,,,3
+"Bihar, inc Jharkhand",NFHS-3,16.3,21.2,60.5,28.7,,,,3.8
+"Bihar, inc Jharkhand",NFHS-4,17.9,22.5,38.5,44.3,,,,3.2
+"Bihar, inc Jharkhand",NFHS-5,17.6,22.4,37.1,52.7,77.4,,,2.8
+Chandigarh,NFHS-4,20.8,,11.9,78.2,,,,1.6
+Chandigarh,NFHS-5,21.3,,9.7,78.4,87.1,,,1.4
+Chhattisgarh,NFHS-3,16.8,20.7,51.8,32.4,,,,2.6
+Chhattisgarh,NFHS-4,18.6,22.5,20.1,56.2,,,,2.2
+Chhattisgarh,NFHS-5,18.7,23.4,11.8,65,80.3,,,1.8
+Dadra and Nagar Haveli,NFHS-4,19.4,23.5,29.6,58.8,,,,2.3
+"Dadra and Nagar Haveli, Daman and Diu",NFHS-5,19,23.7,28,66.9,83.6,,,1.8
+Daman and Diu,NFHS-4,20.3,24.9,22.5,75.9,,,,1.7
+Goa,NFHS-3,24.2,,11.7,75.5,,,,1.8
+Goa,NFHS-4,24.9,,9.8,83.3,,,,1.7
+Goa,NFHS-5,,,5.8,88.5,88.3,,,1.3
+Gujarat,NFHS-3,18.3,22.6,33.5,53.7,,,,2.4
+Gujarat,NFHS-4,19.6,23.3,22.6,64.4,,,,2
+Gujarat,NFHS-5,19.7,23.4,18.9,67,70,,,1.9
+Haryana,NFHS-3,17.7,22.3,39.8,50.3,,,,2.7
+Haryana,NFHS-4,19.5,23.8,18.5,66.3,,,,2.1
+Haryana,NFHS-5,19.3,24.1,12,72.8,73.6,,,1.9
+Himachal Pradesh,NFHS-3,19.3,24.8,12.3,66.2,,,,1.9
+Himachal Pradesh,NFHS-4,20.9,,8.6,78.4,,,,1.9
+Himachal Pradesh,NFHS-5,21.1,,5.4,83.3,83.1,,,1.7
+Jammu & Kashmir,NFHS-5,23.6,,4.5,74.3,84.9,,,1.4
+"Jammu, Kashmir & Ladakh",NFHS-3,19.6,,14,50.1,,,,2.4
+"Jammu, Kashmir & Ladakh",NFHS-4,22,,8.4,65.3,,,,2
+"Jammu, Kashmir & Ladakh",NFHS-5,23.6,,4.4,74.3,85,,,1.4
+Jharkhand,NFHS-3,16.7,21.4,61.2,30.9,,,,3.3
+Jharkhand,NFHS-4,18.1,22.8,37,51.7,,,,2.5
+Jharkhand,NFHS-5,18,23.1,31.6,58.1,79.6,,,2.3
+Karnataka,NFHS-3,17.9,,41.2,53.7,,,,2.1
+Karnataka,NFHS-4,20,,23.2,65.7,,,,1.8
+Karnataka,NFHS-5,19.3,,20.5,71.3,88.7,,,1.7
+Kerala,NFHS-3,20.9,,15.4,85,,,,1.9
+Kerala,NFHS-4,21.7,,7.7,95.4,,,,1.6
+Kerala,NFHS-5,21.5,,6.3,96.1,78.5,,,1.8
+Ladakh,NFHS-5,23.8,,2.5,73.1,88.4,,,1.3
+Lakshadweep,NFHS-4,22.2,,1.9,87.9,,,,1.8
+Lakshadweep,NFHS-5,22.5,,1.3,92.1,66.9,,,1.4
+Madhya Pradesh,NFHS-3,16.6,20.8,53,32.9,,,,3.1
+Madhya Pradesh,NFHS-4,17.9,22.2,30.1,50.6,,,,2.3
+Madhya Pradesh,NFHS-5,18.1,22.4,21.8,60.3,74.7,,,2
+"Madhya Pradesh, inc Chhattisgarh",NFHS-3,16.7,20.8,52.7,32.8,,,,3
+"Madhya Pradesh, inc Chhattisgarh",NFHS-4,18.1,22.3,27.4,52.2,,,,2.3
+"Madhya Pradesh, inc Chhattisgarh",NFHS-5,18.3,22.7,18.9,61.6,76.4,,,1.9
+Maharashtra,NFHS-3,17.7,24.5,39,63,,,,2.1
+Maharashtra,NFHS-4,19.5,,25,73,,,,1.9
+Maharashtra,NFHS-5,19.3,,21.4,78.2,72.8,,,1.7
+Manipur,NFHS-3,22.1,,12.7,66.3,,,,2.8
+Manipur,NFHS-4,24.3,,13.1,79,,,,2.6
+Manipur,NFHS-5,23.5,,16.5,82.4,74,,,2.2
+Meghalaya,NFHS-3,20.1,24.6,24.5,52,,,,3.8
+Meghalaya,NFHS-4,21.8,,16.5,64,,,,3
+Meghalaya,NFHS-5,21.1,24.8,19.2,69.1,70.4,,,2.9
+Mizoram,NFHS-3,21.3,,20.6,74,,,,2.9
+Mizoram,NFHS-4,24,,10.3,81.2,,,,2.3
+Mizoram,NFHS-5,23.4,,8.4,84.7,80.7,,,1.9
+Nagaland,NFHS-3,20.4,,21.1,59.8,,,,3.7
+Nagaland,NFHS-4,22.8,,13.2,72.3,,,,2.7
+Nagaland,NFHS-5,23.9,,5.7,80.2,63.7,,,1.7
+New Delhi,NFHS-3,19.3,24.4,21.2,71.3,,,,2.1
+New Delhi,NFHS-4,20,24.6,14,73.6,,,,1.8
+New Delhi,NFHS-5,20.4,24.7,10.1,78.4,72.5,,,1.6
+Odisha,NFHS-3,17.7,23.7,36.3,40.9,,,,2.4
+Odisha,NFHS-4,19.8,,21.1,57.6,,,,2
+Odisha,NFHS-5,19.6,,20.4,64.2,86.5,,,1.8
+Puducherry,NFHS-4,21.3,,10.7,80.6,,,,1.7
+Puducherry,NFHS-5,21.6,,5.9,86.2,92.6,,,1.5
+Punjab,NFHS-3,19.5,23.6,19.4,57.8,,,,2
+Punjab,NFHS-4,21.4,,7.3,73,,,,1.6
+Punjab,NFHS-5,21.3,,8.7,74.7,81.6,,,1.6
+Rajasthan,NFHS-3,16.5,20.6,57.1,26,,,,3.2
+Rajasthan,NFHS-4,18.2,22.3,29.8,45.9,,,,2.4
+Rajasthan,NFHS-5,18.6,22.8,21.4,55.6,79.6,,,2
+Sikkim,NFHS-3,19.8,24.3,30.1,52.3,,,,2
+Sikkim,NFHS-4,21.6,,14.5,72,,,,1.2
+Sikkim,NFHS-5,21.7,,10.7,78,76.4,,,1
+Tamil Nadu,NFHS-3,19,,21.5,57.9,,,,1.8
+Tamil Nadu,NFHS-4,20.3,,15.8,72.9,,,,1.7
+Tamil Nadu,NFHS-5,20.5,,12.7,78.6,92.2,,,1.8
+Telangana,NFHS-4,18.3,23.7,25.3,59.2,,,,1.8
+Telangana,NFHS-5,17.7,24.3,23.5,60.1,84.4,,,1.7
+Tripura,NFHS-3,18.1,,41,52.2,,,,2.2
+Tripura,NFHS-4,19.9,,32.3,67.4,,,,1.7
+Tripura,NFHS-5,18.9,,40.2,70.3,76.9,,,1.7
+Uttar Pradesh,NFHS-3,16.9,21,53.1,34.2,,,,3.8
+Uttar Pradesh,NFHS-4,18.4,22.5,18.6,52.6,,,,2.7
+Uttar Pradesh,NFHS-5,18.8,23.1,14.8,60.3,75.4,,,2.3
+"Uttar Pradesh, inc Uttarakhand",NFHS-3,17,21.1,51.6,35.2,,,,3.8
+"Uttar Pradesh, inc Uttarakhand",NFHS-4,18.5,22.6,18.4,53.3,,,,2.7
+"Uttar Pradesh, inc Uttarakhand",NFHS-5,18.8,23.1,14.6,60.8,75.6,,,2.3
+Uttarakhand,NFHS-3,18.1,24.1,22.6,53.8,,,,2.5
+Uttarakhand,NFHS-4,19.7,24.6,13.9,66.4,,,,2.1
+Uttarakhand,NFHS-5,19.5,24.2,9.6,71.9,80.2,,,1.8
+West Bengal,NFHS-3,17,24.2,53.3,41.8,,,,2.3
+West Bengal,NFHS-4,18,,40.9,59.5,,,,1.8
+West Bengal,NFHS-5,17.6,24.6,41.5,64.6,76.5,,,1.6
