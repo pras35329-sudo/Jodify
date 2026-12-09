@@ -1,0 +1,32 @@
+# Render Blueprint for the Jodify ML service (free tier).
+# Deploy: Render dashboard -> New -> Blueprint -> pick this repo, OR via the API.
+# Secret values (sync:false) are set in the dashboard / via API, never committed.
+services:
+  - type: web
+    name: jodify-ml
+    runtime: python
+    plan: free
+    region: singapore
+    rootDir: services/ml
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.9"
+      - key: LLM_PROVIDER
+        value: groq
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-20b
+      - key: MODERATION_LLM
+        value: "on"
+      - key: ALLOWED_ORIGINS
+        value: "*"            # tightened to the Vercel URL after the web deploy
+      - key: ML_SERVICE_KEY
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
