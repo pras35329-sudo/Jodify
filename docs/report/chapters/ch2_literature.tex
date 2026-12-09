@@ -1,0 +1,110 @@
+% =====================================================================
+\chapter{Literature Survey}
+\label{ch:lit}
+% =====================================================================
+
+The literature explains why marriage is delayed, and separately how to build fair, explainable matching systems. We found no work that connects the two. This chapter reviews six strands of work, compares existing platforms, and states the gap that \ProjectShort{} fills.
+
+\section{Marriage trends and reasons for delay in India}
+
+NFHS-5 \cite{nfhs5} reports a steady rise in age at first marriage and a fall in child marriage across almost every state. Desai and Andrist \cite{desai2010} showed that age at marriage in India depends strongly on women's education and on family ``gender scripts''. Allendorf and Pandian \cite{allendorf2016} found that purely arranged marriage is slowly giving way to joint and self-arranged decisions, with young people wanting more say in the choice of partner.
+
+These studies measure delay at population level. They do not ask young people directly what holds them back, and they do not propose or test interventions. Our survey and the Marriage Observatory (Chapter~\ref{ch:results}) address both gaps for our sample.
+
+\section{Online matching and choice overload}
+
+Rosenfeld, Thomas and Hausen \cite{rosenfeld2019} showed that meeting online has become the most common way couples meet in the United States, overtaking meeting through friends. Finkel et al.\ \cite{finkel2012} reviewed online dating and concluded that very large profile pools cause choice overload, and that matching algorithms rarely use the factors that predict lasting relationships.
+
+Iyengar and Lepper \cite{iyengar2000} showed experimentally that too many options reduce both satisfaction and the chance of choosing at all. This supports \ProjectShort's limit of five matches a day.
+
+\section{Reciprocal recommender systems}
+
+An ordinary recommender only needs the user to like the item. In matching people, both sides must agree. Pizzato et al.\ \cite{pizzato2010} introduced RECON, a reciprocal recommender for online dating that scores both directions and combines them. Xia et al.\ \cite{xia2015} compared ways of combining the two directions and found that reciprocal scores outperform one-sided ones.
+
+\ProjectShort{} follows this approach. It predicts $P(A \text{ likes } B)$ and $P(B \text{ likes } A)$ with one logistic-regression model and combines them with a harmonic mean, which stays low if either side is unlikely to be interested.
+
+\section{Stable matching and congestion}
+
+Gale and Shapley \cite{gale1962} proved that the deferred-acceptance algorithm always finds a stable matching: one with no pair of people who would both prefer each other to their assigned partners. Hitsch, Horta\c{c}su and Ariely \cite{hitsch2010} found that Gale--Shapley outcomes predict real online-dating matches well.
+
+A second problem is congestion. If everyone is shown their own top picks, a few popular profiles receive more likes than they can answer, while many others are never seen. Sekiya et al.\ \cite{sekiya2026} proposed exposure-constrained deferred acceptance (ECDA), which caps the expected number of likes each person receives. \ProjectShort's daily batch uses a simplified form of this method.
+
+\section{Explainability, fairness and text representations}
+
+Lundberg and Lee \cite{lundberg2017} introduced SHAP, which attributes a model's prediction to its input features using Shapley values from game theory. For a linear model the SHAP values have an exact closed form, which \ProjectShort{} uses to explain each match.
+
+Carbonell and Goldstein \cite{carbonell1998} proposed Maximal Marginal Relevance (MMR) to balance relevance against diversity. Singh and Joachims \cite{singh2018} formalised fairness of exposure in rankings. \ProjectShort{} uses MMR for diversity and an exposure penalty so that less-popular profiles are still shown.
+
+Reimers and Gurevych \cite{reimers2019} introduced Sentence-BERT, which produces sentence embeddings that can be compared by cosine similarity. \ProjectShort{} uses a small Sentence-BERT model, all-MiniLM-L6-v2 \cite{wang2020minilm}, to compare bios and to classify chat messages.
+
+\section{Relationship science behind the compatibility features}
+
+\begin{itemize}
+  \item \textbf{Conflict style.} Gottman \cite{gottman1993} followed couples over several years and found three stable styles (validating, volatile and conflict-avoiding) and two unstable, hostile ones. \ProjectShort{} scores conflict-style compatibility from scenario questions, and its tone coach uses Gottman's ``Four Horsemen'' \cite{gottman1999}.
+  \item \textbf{Personality similarity matters little.} Dyrenforth et al.\ \cite{dyrenforth2010} found that partner similarity in personality explained less than 0.5\% of relationship satisfaction. \ProjectShort{} therefore gives personality a small weight (0.06).
+  \item \textbf{Homogamy.} Kalmijn \cite{kalmijn1998} showed that people tend to marry partners with similar values and education. \ProjectShort{} matches on values and life plans, not on caste or religion.
+  \item \textbf{Building closeness.} Aron et al.\ \cite{aron1997} showed that 36 structured, gradually deeper questions build closeness between strangers. This supports the guided conversation stages for introverted users.
+  \item \textbf{Commitment.} Stanley and Markman \cite{stanley1992} separated commitment into personal dedication and constraint. This informs the Readiness Index, which treats readiness as something that grows rather than a fixed trait.
+\end{itemize}
+
+\section{Comparison of existing platforms}
+
+Table~\ref{tab:platforms} compares the general categories of platform available to young Indians, based on publicly visible features.
+
+\begin{table}[H]
+\centering
+\caption{Comparison of existing platforms with \ProjectShort}
+\label{tab:platforms}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.3cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Feature} & \textbf{Traditional matrimony sites} & \textbf{Swipe-based dating apps} & \textbf{\ProjectShort} \\
+\midrule
+Target & Marriage, often family-led & Casual to long-term & Marriage and life partnership, user-led \\
+Main filters & Caste, religion, income, height & Distance, age, photos & Life Blueprint, values, timeline, kids \\
+Two-sided scoring & Rare & Partial & Harmonic mean of both directions \\
+Explains matches & No & No & SHAP drivers and Blueprint view \\
+Limits choice overload & No & No & 5 matches a day; limit on open chats \\
+LGBTQ+ inclusion & Mostly no & Yes & Yes, with discreet mode and photo blur \\
+Dowry and scam detection & No & No & Yes \\
+Help for shy users & No & Prompts on some apps & Guided stages, AI prompts, tone coach, meetups \\
+Support for commitment fear & No & No & Readiness Index, Future Together simulator, Money Map \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Summary of key literature and its use in \ProjectShort}
+\label{tab:litsummary}
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.6cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{4.2cm}}
+\toprule
+\textbf{Work} & \textbf{Contribution} & \textbf{Use in \ProjectShort} \\
+\midrule
+IIPS \& ICF (2021) \cite{nfhs5} & NFHS-5 national and state indicators & Marriage Observatory data \\
+Desai \& Andrist (2010) \cite{desai2010} & Education and gender scripts drive age at marriage & Observatory hypotheses \\
+Finkel et al.\ (2012) \cite{finkel2012} & Choice overload; weak algorithms in online dating & 5-a-day limit; matching on life plans \\
+Pizzato et al.\ (2010) \cite{pizzato2010} & Reciprocal recommender (RECON) & Two-direction like model \\
+Gale \& Shapley (1962) \cite{gale1962} & Stable matching & Stability check of the batch \\
+Sekiya et al.\ (2026) \cite{sekiya2026} & Exposure-constrained deferred acceptance & Daily batch with like budgets \\
+Lundberg \& Lee (2017) \cite{lundberg2017} & SHAP explanations & ``What drove this match'' panel \\
+Singh \& Joachims (2018) \cite{singh2018} & Fairness of exposure & Exposure-fair re-ranking, Gini \\
+Gottman (1993) \cite{gottman1993} & Conflict styles predict stability & Conflict-style compatibility \\
+Aron et al.\ (1997) \cite{aron1997} & 36 questions build closeness & Guided conversation stages \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Research gap}
+
+\begin{enumerate}
+  \item Studies of marriage delay in India describe trends but do not test technology that could reduce the barriers.
+  \item Reciprocal recommenders and stable matching are well studied, but mostly on Western dating data and mostly in a two-sided, heterosexual setting.
+  \item Commercial platforms do not explain their recommendations and still rank on status markers such as caste and income.
+  \item We found no platform that designs each feature around the specific reasons young people give for delaying marriage.
+\end{enumerate}
+
+\ProjectShort{} addresses this gap by connecting a survey of reasons, national data, and a working platform whose features and algorithms each target one of those reasons.

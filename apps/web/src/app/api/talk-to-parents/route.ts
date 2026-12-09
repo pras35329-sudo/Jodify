@@ -9,13 +9,12 @@ export const dynamic = "force-dynamic";
 
 /** Auth-gated proxy for the Talk-to-parents helper (F8). */
 export async function POST(req: Request) {
-  if (isSupabaseConfigured) {
-    const supabase = createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  if (!isSupabaseConfigured) return NextResponse.json({ error: "Not configured" }, { status: 503 });
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const body = await req.json().catch(() => ({}));
   try {
@@ -26,6 +25,7 @@ export async function POST(req: Request) {
       signal: AbortSignal.timeout(25000),
     });
     if (!res.ok) throw new Error(`ml_${res.status}`);
+    await supabase.rpc("log_feature", { p_feature: "talk_to_parents" });
     return NextResponse.json(await res.json());
   } catch {
     return NextResponse.json(

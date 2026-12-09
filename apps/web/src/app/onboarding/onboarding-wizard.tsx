@@ -97,10 +97,15 @@ function validateStep(step: number, s: WizardState): string | null {
   return null;
 }
 
-/** Resume where the person left off: first step with a missing required answer. */
+/**
+ * Resume where the person left off: the first step with a missing required
+ * answer, otherwise the furthest step they reached (saved after every step).
+ * A finished profile opens at step 0 in "edit" mode.
+ */
 function firstIncompleteStep(s: WizardState): number {
   for (const step of [0, 1]) if (validateStep(step, s)) return step;
-  return s.onboarding_completed ? 0 : 2;
+  if (s.onboarding_completed) return 0;
+  return Math.min(Math.max(Number(s.onboarding_step) || 2, 2), STEPS.length - 1);
 }
 
 export function OnboardingWizard({
@@ -234,6 +239,12 @@ export function OnboardingWizard({
   async function next() {
     setSaving(true);
     const ok = await persistStep();
+    if (ok && !s.onboarding_completed) {
+      // Remember progress so a later visit resumes here (best-effort).
+      const reached = Math.max(Number(s.onboarding_step) || 0, step + 1);
+      await supabase.from("profiles").update({ onboarding_step: reached }).eq("id", userId);
+      set({ onboarding_step: reached });
+    }
     setSaving(false);
     if (!ok) return;
     if (step < STEPS.length - 1) {
@@ -248,7 +259,7 @@ export function OnboardingWizard({
     setSaving(true);
     const { error } = await supabase
       .from("profiles")
-      .update({ onboarding_completed: true })
+      .update({ onboarding_completed: true, onboarding_step: STEPS.length })
       .eq("id", userId);
     if (error) {
       setSaving(false);

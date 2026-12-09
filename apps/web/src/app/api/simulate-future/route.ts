@@ -85,6 +85,7 @@ export async function POST(req: Request) {
       signal: AbortSignal.timeout(30000),
     });
     if (!res.ok) throw new Error(`ml_${res.status}`);
+    await supabase.rpc("log_feature", { p_feature: "future_simulator" });
     return NextResponse.json(await res.json());
   } catch {
     return NextResponse.json({ error: "Simulator unavailable" }, { status: 502 });

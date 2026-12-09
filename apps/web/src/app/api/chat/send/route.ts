@@ -56,13 +56,16 @@ export async function POST(req: Request) {
   if (!admin) return NextResponse.json({ error: "Server not configured" }, { status: 503 });
 
   // Moderate (best-effort — if ML is down we still send, unflagged).
+  // Every message is checked by rules -> LLM judge -> trained classifiers in the
+  // ML service. The LLM step has its own 6 s timeout per provider (and falls back
+  // to the classifiers), so allow up to 15 s here before giving up.
   let moderation: any = { flagged: false, label: null, labels: {} };
   try {
     const r = await mlFetch(`/moderate/text`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text: body }),
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(15000),
     });
     if (r.ok) moderation = await r.json();
   } catch {

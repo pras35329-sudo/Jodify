@@ -156,7 +156,26 @@ def main() -> None:
     dpred = dmodel.pipeline.predict(dXte)
     p, r, f1, _ = precision_recall_fscore_support(dyte, dpred, average="binary", zero_division=0)
     dmodel.save(str(out / "dowry.joblib"))
-    print(f"Dowry classifier: P={p:.3f} R={r:.3f} F1={f1:.3f}  (dataset n={len(dtexts)})")
+    print(f"Dowry keyword-classifier (legacy, same-template split = OPTIMISTIC): F1={f1:.3f} (n={len(dtexts)}); honest numbers below")
+
+    # --- Safe-conversation NLP: dowry / scam / toxic / safe (Phase 16) ---
+    import json as _json
+
+    import safety_nlp
+
+    ev = safety_nlp.evaluate()
+    (out / "safety_nlp_eval.json").write_text(_json.dumps(ev, indent=1, default=str), encoding="utf-8")
+    safety_nlp.train_and_save(str(out / "safety_nlp.joblib"))
+    print(f"Safety NLP (dataset n={ev['dataset']['n']}, {ev['dataset']['templates']} templates):")
+    for name in ev["grouped_cv"]:
+        print(f"  {name:10s} grouped-CV macro-F1 {ev['grouped_cv'][name]['macro_f1_mean']:.3f}"
+              f" ± {ev['grouped_cv'][name]['macro_f1_sd']:.3f} | challenge macro-F1 {ev['challenge'][name]['macro_f1']:.3f}")
+
+    # --- Four Horsemen tone model (Phase 15B) ---
+    import coach
+
+    tx, tl = coach.build_dataset()
+    coach.ToneModel().fit(tx, tl).save(str(out / "tone.joblib"))
 
     # --- Fake-profile detector (F13) ---
     rows, _ids = fraud.seed_feature_rows(users, interactions)

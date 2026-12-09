@@ -1,7 +1,11 @@
 "use client";
 
 import {
+  BarChart3,
   CalendarHeart,
+  Gauge,
+  HeartHandshake,
+  PiggyBank,
   ChevronDown,
   FlaskConical,
   Heart,
@@ -13,6 +17,7 @@ import {
   Scale,
   Shield,
   ShieldCheck,
+  Sparkles,
   User,
   Users,
   X,
@@ -33,23 +38,29 @@ type ShellUser = {
   avatarUrl: string | null;
   isAdmin: boolean;
   onboarded: boolean;
+  verified: boolean;
 };
 
 const PRIMARY = [
   { href: "/account", label: "Home", icon: Home },
-  { href: "/matches", label: "Matches", icon: Heart, badge: "matches" as const },
+  { href: "/matches", label: "Matches", icon: Sparkles, badge: "matches" as const },
+  { href: "/likes", label: "Likes", icon: Heart, badge: "likes" as const },
   { href: "/chats", label: "Chats", icon: MessageCircle, badge: "chats" as const },
-  { href: "/events", label: "Meetups", icon: CalendarHeart },
   { href: "/profile", label: "Profile", icon: User },
 ];
 
 const MORE = [
+  { href: "/readiness", label: "My readiness", icon: Gauge },
+  { href: "/tools/money-map", label: "Money Map", icon: PiggyBank },
+  { href: "/tools/soft-startup", label: "Soft start-up coach", icon: HeartHandshake },
+  { href: "/events", label: "Meetups", icon: CalendarHeart },
   { href: "/family", label: "Family Mode", icon: Users },
   { href: "/couple", label: "Couple Mode", icon: Heart },
   { href: "/tools/talk-to-parents", label: "Talk to parents", icon: MessagesSquare },
   { href: "/safety", label: "Safety Centre", icon: ShieldCheck },
   { href: "/rights", label: "LGBTQ+ rights guide", icon: Scale },
   { href: "/research", label: "Research Lab", icon: FlaskConical },
+  { href: "/observatory", label: "Marriage Observatory", icon: BarChart3 },
 ];
 
 function isActive(pathname: string, href: string) {
@@ -76,8 +87,8 @@ export function AppShell({ user, children }: { user: ShellUser; children: React.
   pathRef.current = pathname;
 
   const inChatRoom = /^\/chats\/[^/]+/.test(pathname);
-  const badgeFor = (b?: "matches" | "chats") =>
-    b === "chats" ? counts.unread_chats : b === "matches" ? counts.likes_you + counts.todays_left : 0;
+  const badgeFor = (b?: "matches" | "likes" | "chats") =>
+    b === "chats" ? counts.unread_chats : b === "likes" ? counts.likes_you : b === "matches" ? counts.todays_left : 0;
 
   const refresh = useCallback(async () => {
     try {
@@ -105,20 +116,41 @@ export function AppShell({ user, children }: { user: ShellUser; children: React.
 
   // Live: a message from someone else → toast + badge (RLS limits rows to my chats).
   useEffect(() => {
-    const channel = supabase
-      .channel(`inbox:${user.id}`)
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, (payload) => {
-        const m = payload.new as { conversation_id: string; sender_id: string; body: string };
-        if (m.sender_id === user.id) return;
-        if (pathRef.current === `/chats/${m.conversation_id}`) return;
-        setToast({ text: m.body, href: `/chats/${m.conversation_id}` });
-        refresh();
-      })
-      .subscribe();
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    let cancelled = false;
+    (async () => {
+      // Attach the user's token first — Realtime filters events by RLS.
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (session?.access_token) supabase.realtime.setAuth(session.access_token);
+      if (cancelled) return;
+      channel = supabase
+        .channel(`inbox:${user.id}`)
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, (payload) => {
+          const m = payload.new as { conversation_id: string; sender_id: string; body: string };
+          if (m.sender_id === user.id) return;
+          if (pathRef.current === `/chats/${m.conversation_id}`) return;
+          // On the chat list, re-render so the preview / unread dot update live.
+          if (pathRef.current === "/chats") router.refresh();
+          setToast({ text: m.body, href: `/chats/${m.conversation_id}` });
+          refresh();
+        })
+        .subscribe();
+    })();
     return () => {
-      supabase.removeChannel(channel);
+      cancelled = true;
+      if (channel) supabase.removeChannel(channel);
     };
-  }, [supabase, user.id, refresh]);
+  }, [supabase, user.id, refresh, router]);
+
+  // Keep the access token on the Realtime socket fresh after refreshes.
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((_e, session) => {
+      if (session?.access_token) supabase.realtime.setAuth(session.access_token);
+    });
+    return () => data.subscription.unsubscribe();
+  }, [supabase]);
 
   useEffect(() => {
     if (!toast) return;
@@ -133,8 +165,9 @@ export function AppShell({ user, children }: { user: ShellUser; children: React.
   }
 
   const more = user.isAdmin
-    ? [...MORE, { href: "/admin/moderation", label: "Admin · Moderation", icon: Shield }]
+    ? [...MORE, { href: "/admin", label: "Admin · Dashboard", icon: Shield }]
     : MORE;
+  const showVerifyBanner = user.onboarded && !user.verified && !pathname.startsWith("/verify");
 
   return (
     <div className="min-h-dvh bg-secondary/20">
@@ -243,6 +276,19 @@ export function AppShell({ user, children }: { user: ShellUser; children: React.
             <span>Finish your profile to start getting matches.</span>
             <Link href="/onboarding" className="font-semibold text-primary hover:underline">
               Continue onboarding →
+            </Link>
+          </div>
+        </div>
+      )}
+
+      {showVerifyBanner && (
+        <div className="border-b bg-amber-100 dark:bg-amber-950/40">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm">
+            <span className="flex items-center gap-2">
+              <ShieldCheck className="h-4 w-4" /> Verify your identity with Aadhaar to unlock chatting and video calls.
+            </span>
+            <Link href="/verify" className="font-semibold text-primary hover:underline">
+              Verify now →
             </Link>
           </div>
         </div>

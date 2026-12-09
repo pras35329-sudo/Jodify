@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { LocalTime } from "@/components/local-time";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -78,7 +79,7 @@ export function AdminQueue({ initial }: { initial: Item[] }) {
                   {kind === "report" ? `user report · ${it.payload?.reason}` : it.target_type}
                 </span>
                 {it.score != null && <span className="text-xs text-muted-foreground">score {it.score}</span>}
-                <span className="ml-auto text-xs text-muted-foreground">{new Date(it.created_at).toLocaleString()}</span>
+                <LocalTime iso={it.created_at} kind="datetime" className="ml-auto text-xs text-muted-foreground" />
               </div>
 
               <p className="text-sm">

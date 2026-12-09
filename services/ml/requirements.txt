@@ -19,3 +19,21 @@ joblib==1.4.2
 
 # Dev / test
 pytest==8.3.3
+
+# Phase 17 — Aadhaar Secure-QR verification
+cryptography==44.0.0     # verify UIDAI's RSA-2048/SHA-256 signature on the QR
+rapidfuzz==3.14.7        # name match (tolerant of word order / initials)
+zxing-cpp==3.2.1         # read the dense Secure QR from a photo
+pypdfium2==5.15.2        # render an uploaded Aadhaar PDF to an image for QR reading
+
+# Phase 18 — Video calls + AI safety guard (OPTIONAL, runtime-only).
+# The guard worker (guard/worker.py) needs these to watch live LiveKit rooms.
+# They are NOT required to run the test suite or the rest of the service, and
+# the imports are lazy so the service starts without them.
+# livekit==1.3.0           # LiveKit rtc client — install to run the guard (verified)
+# livekit-api==2.0.1       # token minting + RoomService (end call) for the guard
+# mediapipe==1.3.0         # Hand Landmarker (Tasks API) for the obscene-gesture check.
+#                          # Needs numpy>=2 / protobuf>=5 — do NOT use 0.10.x (legacy
+#                          # solutions API) as it pins numpy<2 and breaks the stack.
+# nudenet                  # NSFW frame check (also used for images)
+#   The guard downloads hand_landmarker.task to services/ml/models/ on first use.

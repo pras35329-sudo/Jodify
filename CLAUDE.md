@@ -255,5 +255,12 @@ Responsive UI, accessibility, dark mode, landing page explaining the research pr
 
 - Payments / premium plans.
 - Native mobile apps.
-- Real KYC/government ID verification.
 - Scraping websites that forbid it.
+- Online UIDAI authentication (e-KYC / OTP) or storing the Aadhaar number.
+
+**Identity verification (Phase 17, approved 2026-12-09):** Jodify *does* verify
+identity via **automatic Aadhaar offline (Secure-QR) verification** — read the
+signed QR, check UIDAI's signature locally, match name/DOB/age/face, with explicit
+consent, admin-only access to the document, and **deletion of all Aadhaar details
+within 24 hours** (only a verified flag + a one-way fingerprint remain). This is
+offline verification under the Aadhaar (Amendment) Act 2019, not online KYC.

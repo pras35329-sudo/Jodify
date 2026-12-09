@@ -80,6 +80,12 @@ _BENIGN_TEMPLATES = [
     "how was your weekend?",
     "i support a no-dowry wedding, it should be equal",
     "let's talk about our life goals",
+    # Greetings / small talk. Without these, a bare "hii" scored ~0.505 and was
+    # flagged: its char n-grams ("hi", "ii") also occur inside Hinglish demand
+    # words ("chahiye", "shaadi"), and the model had never seen a greeting.
+    "hi", "hii", "hiii", "hey", "hello", "hey there", "hi :)",
+    "good morning", "good night", "how are you?", "nice to meet you",
+    "kaise ho?", "kya haal hai?", "thanks!", "ok sure", "haha",
 ]
 _D = ["dowry", "dahej", "jahez", "tilak"]
 _ITEM = ["car", "scooter", "fridge", "flat", "gold set", "bike"]

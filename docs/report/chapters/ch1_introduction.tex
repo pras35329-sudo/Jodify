@@ -1,0 +1,84 @@
+% =====================================================================
+\chapter{Introduction}
+\label{ch:intro}
+% =====================================================================
+
+\section{Background}
+
+Marriage in India has traditionally been early, near-universal and arranged by families. That pattern is changing. Between NFHS-3 (2005--06) and NFHS-5 (2019--21), the median age at first marriage rose from 17.4 to 18.9 years for women aged 25--49, and from 23.0 to 24.9 years for men \cite{nfhs5}. Over the same period the share of women with secondary or higher education rose from 44.7\% to 65.8\%.
+
+The change is sharpest among urban, educated young people, who are also the heaviest users of apps. Many of them still want a life partner, but on their own terms and timeline. The tools available to them were not designed for that:
+
+\begin{itemize}
+  \item \textbf{Matrimony websites} list thousands of profiles filtered by caste, religion, income and appearance. They say little about whether two people agree on careers, chores, money or family after marriage.
+  \item \textbf{Dating apps} reward fast swiping. They produce choice overload, ghosting and burnout, and are not built around long-term commitment.
+  \item \textbf{Neither} explains why a person was recommended, and most treat LGBTQ+ users as an afterthought or exclude them.
+\end{itemize}
+
+\section{What our survey found}
+
+We ran an anonymous Google Forms survey among students and young professionals, shared through college and personal networks. The full results are reported in Chapter~\ref{ch:results}. The headline finding is that \textbf{respondents were not afraid of marriage; they were delaying it}. Four reasons stood out (Table~\ref{tab:reasons}).
+
+\begin{table}[H]
+\centering
+\caption{The four reasons for delaying marriage reported in our survey}
+\label{tab:reasons}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.4cm} X}
+\toprule
+Reason & What respondents described \\
+\midrule
+Less options & Few people around them who fit their values and life plans; family and community circles feel narrow \\
+Introvertness & Difficulty starting conversations, discomfort with self-promotion, anxiety about first meetings \\
+Compatibility issue & Worry about choosing someone whose expectations of career, family, money and roles will clash after marriage \\
+Commitment fear & Hesitation to commit before feeling financially, emotionally or professionally ready \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+None of these reasons is a rejection of marriage. Each is a barrier that better information, better matching or more support could lower.
+
+\section{Motivation}
+
+If people are delaying because of barriers rather than unwillingness, a platform can help by removing the barriers instead of pushing people to marry. This idea shaped the project in three ways:
+
+\begin{enumerate}
+  \item \textbf{Every feature maps to a reason.} We did not add features because competitors have them. Chapter~\ref{ch:proposed} gives the mapping.
+  \item \textbf{Match on what predicts friction, not on status markers.} \ProjectShort{} asks users about their post-marriage expectations (the \emph{Life Blueprint}), conflict style and money habits. Caste and religion are optional and are never used by the ranking model unless a user sets them as a preference. Skin tone is never collected.
+  \item \textbf{Be honest with users and examiners.} Every match is explained, and this report states clearly which results come from simulated data.
+\end{enumerate}
+
+\section{Scope}
+
+The project delivers:
+\begin{itemize}
+  \item A working web application: a Next.js front end, a Supabase database with authentication, storage and realtime messaging, and a Python FastAPI machine-learning service.
+  \item A matching engine: hard filters, embedding-based candidate generation, a weighted compatibility score, a reciprocal like-prediction model, collaborative filtering, fairness re-ranking, and a daily batch of at most five matches.
+  \item Features for each of the four reasons, a trust and safety layer, Family Mode and Couple Mode.
+  \item A research module: survey analysis, persona clustering and a ``Marriage Observatory'' built on NFHS data.
+  \item Evaluation notebooks and automated tests.
+\end{itemize}
+
+Out of scope: payments, native mobile apps, government ID verification and scraping of websites.
+
+\section{Design principles}
+
+\begin{table}[H]
+\centering
+\caption{Design principles and how they appear in \ProjectShort}
+\label{tab:principles}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.6cm} X}
+\toprule
+Principle & How it shows in the platform \\
+\midrule
+Inclusive by default & All gender identities and orientations; ``Life partnership'' as an intent; no Bride/Groom toggle \\
+Staying single is valid & No pressure messages; a ``Just exploring'' timeline that never matches with users in a hurry \\
+Slow, intentional matching & At most five matches a day; no infinite swiping; a limit on open conversations \\
+Explainable AI & Every match shows its main drivers and the Blueprint agreements and clashes \\
+Fairness & Caste, religion and skin tone are never ranking features; exposure is spread so less-popular profiles are still seen \\
+Privacy and safety & Discreet mode, photo blur until mutual match, row-level security, chat moderation, selfie verification \\
+Free tools only & Every component runs on free tiers or open-source models \\
+\bottomrule
+\end{tabularx}
+\end{table}

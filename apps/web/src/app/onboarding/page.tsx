@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 
 import {
   Card,
@@ -7,6 +6,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { ServiceUnavailableError, requireUser } from "@/lib/me";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 
@@ -32,10 +32,7 @@ export default async function OnboardingPage() {
   }
 
   const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  const user = await requireUser(supabase);
 
   // Load any existing answers so the wizard can be used to EDIT, not just create.
   const [profile, identity, preferences, blueprint, qa] = await Promise.all([
@@ -49,6 +46,8 @@ export default async function OnboardingPage() {
       .eq("user_id", user.id),
   ]);
 
+  // Never show a blank form because the database hiccuped.
+  if (profile.error) throw new ServiceUnavailableError();
   const p = profile.data ?? {};
   const id = identity.data ?? {};
   const pref = preferences.data ?? {};
@@ -62,6 +61,7 @@ export default async function OnboardingPage() {
 
   const initial: WizardState = {
     onboarding_completed: !!p.onboarding_completed,
+    onboarding_step: p.onboarding_step ?? 0,
     // profile
     display_name: p.display_name ?? (googleName ? googleName.split(" ")[0] : null),
     full_name: p.full_name ?? googleName,
@@ -124,9 +124,15 @@ export default async function OnboardingPage() {
       <div className="border-b bg-background">
         <div className="mx-auto flex h-14 max-w-2xl items-center justify-between px-4">
           <span className="font-display text-xl font-semibold tracking-tight">Jodify</span>
-          <Link href="/account" className="text-sm text-muted-foreground hover:text-foreground">
-            Save &amp; exit
-          </Link>
+          <div className="flex items-center gap-4 text-sm">
+            <span className="hidden text-muted-foreground sm:inline">
+              {p.onboarding_completed ? "Editing answers for " : "Signed in as "}
+              <span className="font-medium text-foreground">{user.email}</span>
+            </span>
+            <Link href="/account" className="text-muted-foreground hover:text-foreground">
+              {p.onboarding_completed ? "Done" : "Save & exit"}
+            </Link>
+          </div>
         </div>
       </div>
       <OnboardingWizard userId={user.id} initial={initial} />

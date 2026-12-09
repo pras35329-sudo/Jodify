@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   BadgeCheck,
   Flag,
+  HeartHandshake,
   Lightbulb,
   Loader2,
   MoreVertical,
@@ -13,15 +14,18 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Avatar } from "@/components/avatar";
 import { FutureTogether } from "@/components/chat/future-together";
+import { CallLauncher } from "@/components/calls/call-launcher";
+import { ToneResultCard, checkTone, type ToneResult } from "@/components/tools/tone-check";
+import { LocalTime } from "@/components/local-time";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
 import { DOWRY_ACT_INFO, WARNING_COPY, reasonForLabel } from "@/lib/safety";
-import { clockTime, cn } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import {
   GOODBYE_TEMPLATES,
   STAGE_BLURB,
@@ -62,15 +66,6 @@ const REPORT_REASONS = [
   { value: "other", label: "Something else" },
 ];
 
-function dayLabel(iso: string) {
-  const d = new Date(iso);
-  const today = new Date();
-  const yest = new Date();
-  yest.setDate(today.getDate() - 1);
-  if (d.toDateString() === today.toDateString()) return "Today";
-  if (d.toDateString() === yest.toDateString()) return "Yesterday";
-  return d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
-}
 
 export function ChatRoom({
   conversationId,
@@ -79,6 +74,7 @@ export function ChatRoom({
   initialStage,
   initialStatus,
   closedByMe,
+  blockedByMe,
   sharedInterests,
   initialMessages,
 }: {
@@ -88,6 +84,7 @@ export function ChatRoom({
   initialStage: Stage;
   initialStatus: string;
   closedByMe: boolean;
+  blockedByMe: boolean;
   sharedInterests: string[];
   initialMessages: Message[];
 }) {
@@ -98,50 +95,121 @@ export function ChatRoom({
   const [stage, setStage] = useState<Stage>(initialStage);
   const [status, setStatus] = useState(initialStatus);
   const [iClosed, setIClosed] = useState(closedByMe);
+  const [iBlocked, setIBlocked] = useState(blockedByMe);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [typing, setTyping] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [prompts, setPrompts] = useState<string[] | null>(null);
+  const [tone, setTone] = useState<ToneResult | null>(null);
+  const [checkingTone, setCheckingTone] = useState(false);
   const [panel, setPanel] = useState<"none" | "goodbye" | "menu" | "report">("none");
   const [notice, setNotice] = useState<string | null>(null);
+  const [live, setLive] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const typingTimer = useRef<ReturnType<typeof setTimeout>>();
 
   const closed = status === "closed";
   const name = other.display_name ?? "your match";
 
-  const addMessage = (m: Message) =>
-    setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]));
+  // Merge new messages (from Realtime, polling or our own send) — no
+  // duplicates, always in time order.
+  const seenIds = useRef(new Set(initialMessages.map((m) => m.id)));
+  const mergeMessages = useCallback(
+    (incoming: Message[]) => {
+      const fresh = incoming.filter((m) => !seenIds.current.has(m.id));
+      if (!fresh.length) return;
+      fresh.forEach((m) => seenIds.current.add(m.id));
+      setMessages((prev) => [...prev, ...fresh].sort((a, b) => a.created_at.localeCompare(b.created_at)));
+      if (fresh.some((m) => m.sender_id !== meId)) {
+        setTyping(false);
+        supabase.rpc("mark_conversation_read", { p_conversation: conversationId });
+      }
+    },
+    [conversationId, meId, supabase],
+  );
+  const addMessage = (m: Message) => mergeMessages([m]);
+
+  const lastAt = useRef<string | null>(initialMessages.at(-1)?.created_at ?? null);
+  useEffect(() => {
+    lastAt.current = messages.at(-1)?.created_at ?? lastAt.current;
+  }, [messages]);
+
+  // Live updates. Realtime delivers instantly; a light poll is the safety net
+  // (e.g. flaky network, or Realtime not yet authorised) so a message always
+  // shows up without refreshing.
+  useEffect(() => {
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    let cancelled = false;
+
+    (async () => {
+      // Realtime enforces RLS with the socket's token. Attach the signed-in
+      // user's token BEFORE subscribing, or the database silently filters
+      // every event out (the "I have to refresh" bug).
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (session?.access_token) supabase.realtime.setAuth(session.access_token);
+      if (cancelled) return;
+
+      channel = supabase
+        .channel(`conversation:${conversationId}`)
+        .on(
+          "postgres_changes",
+          { event: "INSERT", schema: "public", table: "messages", filter: `conversation_id=eq.${conversationId}` },
+          (payload) => mergeMessages([payload.new as Message]),
+        )
+        .on(
+          "postgres_changes",
+          { event: "UPDATE", schema: "public", table: "conversations", filter: `id=eq.${conversationId}` },
+          (payload) => {
+            setStage((payload.new as any).stage);
+            setStatus((payload.new as any).status);
+          },
+        )
+        .subscribe((s) => setLive(s === "SUBSCRIBED"));
+    })();
+
+    return () => {
+      cancelled = true;
+      if (channel) supabase.removeChannel(channel);
+    };
+  }, [conversationId, mergeMessages, supabase]);
+
+  const poll = useCallback(async () => {
+    let q = supabase
+      .from("messages")
+      .select("id, sender_id, body, created_at, flagged, flagged_label")
+      .eq("conversation_id", conversationId)
+      .order("created_at", { ascending: true })
+      .limit(100);
+    if (lastAt.current) q = q.gt("created_at", lastAt.current);
+    const [{ data }, { data: convo }] = await Promise.all([
+      q,
+      supabase.from("conversations").select("stage, status").eq("id", conversationId).maybeSingle(),
+    ]);
+    if (data?.length) mergeMessages(data as Message[]);
+    if (convo) {
+      setStage(convo.stage as Stage);
+      setStatus(convo.status);
+    }
+  }, [conversationId, mergeMessages, supabase]);
 
   useEffect(() => {
-    const channel = supabase
-      .channel(`conversation:${conversationId}`)
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "messages", filter: `conversation_id=eq.${conversationId}` },
-        (payload) => {
-          const m = payload.new as Message;
-          addMessage(m);
-          if (m.sender_id !== meId) {
-            setTyping(false);
-            supabase.rpc("mark_conversation_read", { p_conversation: conversationId });
-          }
-        },
-      )
-      .on(
-        "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "conversations", filter: `id=eq.${conversationId}` },
-        (payload) => {
-          setStage((payload.new as any).stage);
-          setStatus((payload.new as any).status);
-        },
-      )
-      .subscribe();
+    // Fast poll while Realtime isn't connected; slow safety poll once it is.
+    const every = live ? 15000 : 3000;
+    const t = setInterval(() => {
+      if (document.visibilityState === "visible") poll();
+    }, every);
+    const onFocus = () => poll();
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
     return () => {
-      supabase.removeChannel(channel);
+      clearInterval(t);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
     };
-  }, [conversationId, meId, supabase]);
+  }, [live, poll]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -195,12 +263,56 @@ export function ChatRoom({
 
   async function block() {
     if (!confirm(`Block ${name}? They won't be able to message or see you.`)) return;
-    await supabase.from("blocks").insert({ blocker_id: meId, blocked_id: other.id });
+    // Idempotent: upsert ignores an existing block instead of raising a
+    // primary-key error, so pressing Block when already blocked is harmless.
+    const { error } = await supabase
+      .from("blocks")
+      .upsert({ blocker_id: meId, blocked_id: other.id }, { onConflict: "blocker_id,blocked_id", ignoreDuplicates: true });
+    if (error) return setError(error.message);
     await supabase
       .from("conversations")
       .update({ status: "closed", closed_by: meId, closed_reason: "blocked" })
       .eq("id", conversationId);
-    router.push("/chats");
+    setIBlocked(true);
+    setStatus("closed");
+    setIClosed(true);
+    setPanel("none");
+    setNotice(`You blocked ${name}. Unblock from the menu to resume.`);
+    router.refresh();
+  }
+
+  async function unblock() {
+    // Clear EVERY block I hold against this person (there is at most one per the
+    // table's primary key, but filtering by id is robust to any stale state).
+    const { error } = await supabase
+      .from("blocks")
+      .delete()
+      .eq("blocker_id", meId)
+      .eq("blocked_id", other.id);
+    if (error) return setError(error.message);
+    // Reopen the conversation only if it was closed by this block.
+    await supabase
+      .from("conversations")
+      .update({ status: "active", closed_by: null, closed_reason: null })
+      .eq("id", conversationId)
+      .eq("closed_reason", "blocked");
+    setIBlocked(false);
+    setStatus("active");
+    setIClosed(false);
+    setPanel("none");
+    // If the OTHER person also blocked me, chat stays closed by design — tell
+    // the user why instead of leaving them confused.
+    const { data: reverse } = await supabase
+      .from("blocks")
+      .select("blocker_id")
+      .eq("blocker_id", other.id)
+      .eq("blocked_id", meId)
+      .maybeSingle();
+    setNotice(
+      reverse
+        ? `You unblocked ${name}. They still have you blocked, so the chat stays closed until they unblock you.`
+        : `You unblocked ${name}. You can chat again.`,
+    );
     router.refresh();
   }
 
@@ -224,6 +336,18 @@ export function ChatRoom({
     } catch {
       setPrompts(null);
       setError("Couldn't load prompts right now.");
+    }
+  }
+
+  async function runToneCheck() {
+    if (!draft.trim()) return;
+    setCheckingTone(true);
+    try {
+      setTone(await checkTone(draft));
+    } catch {
+      setError("The tone coach isn't available right now.");
+    } finally {
+      setCheckingTone(false);
     }
   }
 
@@ -257,6 +381,14 @@ export function ChatRoom({
             {typing ? "typing…" : STAGE_BLURB[stage]}
           </p>
         </div>
+        {!other.is_demo && (
+          <CallLauncher
+            conversationId={conversationId}
+            meId={meId}
+            otherName={name}
+            canCall={!closed && (stage === "values" || stage === "future")}
+          />
+        )}
         <FutureTogether conversationId={conversationId} />
         <div className="relative">
           <Button variant="ghost" size="icon" aria-label="More options" onClick={() => setPanel(panel === "menu" ? "none" : "menu")}>
@@ -271,13 +403,23 @@ export function ChatRoom({
               >
                 <Flag className="h-4 w-4" /> Report {other.display_name ?? "user"}
               </button>
-              <button
-                type="button"
-                onClick={block}
-                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-destructive hover:bg-accent"
-              >
-                <ShieldX className="h-4 w-4" /> Block
-              </button>
+              {iBlocked ? (
+                <button
+                  type="button"
+                  onClick={unblock}
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-emerald-600 hover:bg-accent"
+                >
+                  <ShieldX className="h-4 w-4" /> Unblock
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={block}
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-destructive hover:bg-accent"
+                >
+                  <ShieldX className="h-4 w-4" /> Block
+                </button>
+              )}
             </div>
           )}
           {panel === "report" && (
@@ -334,7 +476,7 @@ export function ChatRoom({
           return (
             <div key={m.id} className="space-y-1">
               {newDay && (
-                <p className="py-2 text-center text-xs font-medium text-muted-foreground">{dayLabel(m.created_at)}</p>
+                <p className="py-2 text-center text-xs font-medium text-muted-foreground"><LocalTime iso={m.created_at} kind="day" /></p>
               )}
               <div className={cn("flex", mine ? "justify-end" : "justify-start")}>
                 <div
@@ -350,7 +492,7 @@ export function ChatRoom({
                       mine ? "text-primary-foreground/70" : "text-muted-foreground",
                     )}
                   >
-                    {clockTime(m.created_at)}
+                    <LocalTime iso={m.created_at} kind="time" />
                   </span>
                 </div>
               </div>
@@ -394,6 +536,19 @@ export function ChatRoom({
         <div ref={bottomRef} />
       </div>
 
+      {tone && !closed && (
+        <div className="border-t bg-card px-3 pt-3">
+          <ToneResultCard
+            result={tone}
+            onUse={(t) => {
+              setDraft(t);
+              setTone(null);
+            }}
+            onDismiss={() => setTone(null)}
+          />
+        </div>
+      )}
+
       {prompts && !closed && (
         <div className="border-t bg-accent/30 p-3">
           <p className="mb-2 text-xs font-medium text-muted-foreground">
@@ -432,6 +587,16 @@ export function ChatRoom({
             <Button variant="outline" size="sm" onClick={loadPrompts}>
               <Lightbulb className="h-4 w-4" /> Suggest a prompt
             </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={runToneCheck}
+              disabled={!draft.trim() || checkingTone}
+              title="Check how your message might land (Gottman's Four Horsemen)"
+            >
+              {checkingTone ? <Loader2 className="h-4 w-4 animate-spin" /> : <HeartHandshake className="h-4 w-4" />}
+              <span className="hidden sm:inline">Check tone</span>
+            </Button>
             <div className="relative ml-auto">
               <Button variant="ghost" size="sm" onClick={() => setPanel(panel === "goodbye" ? "none" : "goodbye")}>
                 End politely
@@ -464,7 +629,10 @@ export function ChatRoom({
               <textarea
                 value={draft}
                 maxLength={MAX_LEN}
-                onChange={(e) => setDraft(e.target.value)}
+                onChange={(e) => {
+                  setDraft(e.target.value);
+                  if (tone) setTone(null);
+                }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                     e.preventDefault();

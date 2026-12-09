@@ -1,0 +1,467 @@
+% =====================================================================
+\chapter{Results and Analysis}
+\label{ch:results}
+% =====================================================================
+
+This chapter reports four kinds of result: what young people told us (our survey), what national data show (NFHS), how well the algorithms work (on simulated and live data), and how the software was tested. Results based on simulated data are labelled as such; they show that the pipeline works, not how it would perform with thousands of real users.
+
+% ---------------------------------------------------------------------
+\section{Survey: why young people delay marriage}
+\label{sec:survey}
+% ---------------------------------------------------------------------
+
+\subsection{Method}
+
+\begin{itemize}
+  \item \textbf{Instrument:} an anonymous Google Forms questionnaire on attitudes to marriage and commitment, reasons for hesitation, and basic demographics (age group, gender, city type, education, occupation). The questions are listed in Appendix~\ref{app:survey}.
+  \item \textbf{Participants:} adults aged 18 and over, recruited through college WhatsApp groups, class groups, friends and family, and asked to share the form further (snowball sampling).
+  \item \textbf{Period:} \fillin{start date} to \fillin{end date}.
+  \item \textbf{Responses:} \fillin{N} received; \fillin{n} valid after removing incomplete and duplicate responses.
+  \item \textbf{Privacy:} no names, email addresses or phone numbers were collected; results are reported only as group statistics.
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\caption{Survey sample profile}
+\label{tab:sample}
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{llr}
+\toprule
+\textbf{Characteristic} & \textbf{Group} & \textbf{Respondents (\%)} \\
+\midrule
+\multirow{3}{*}{Age group} & 18--21 & \fillin{ } \\
+ & 22--25 & \fillin{ } \\
+ & 26 and above & \fillin{ } \\
+\midrule
+\multirow{3}{*}{Gender} & Woman & \fillin{ } \\
+ & Man & \fillin{ } \\
+ & Other / prefer not to say & \fillin{ } \\
+\midrule
+\multirow{2}{*}{Occupation} & Student & \fillin{ } \\
+ & Working & \fillin{ } \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Findings}
+
+The central finding is that \textbf{most respondents were not afraid of marriage but were delaying it}. \fillin{x}\% said they wanted to marry at some point, while \fillin{y}\% said they were not ready yet. Table~\ref{tab:surveyreasons} and Figure~\ref{fig:surveychart} show the reasons given.
+
+\begin{table}[H]
+\centering
+\caption{Main reasons given for delaying marriage}
+\label{tab:surveyreasons}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.6cm} c >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Reason} & \textbf{Respondents (\%)} & \textbf{Typical explanation} \\
+\midrule
+Less options & \fillin{ } & ``I don't meet people who share my values'' \\
+Introvertness & \fillin{ } & ``I find it hard to start conversations'' \\
+Compatibility issue & \fillin{ } & ``I'm worried we'll clash after marriage'' \\
+Commitment fear & \fillin{ } & ``I'm not ready to commit yet'' \\
+\fillin{other reasons} & \fillin{ } & \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\screenshot{survey_reasons.png}{Survey: reasons for delaying marriage (Google Forms summary chart)}{fig:surveychart}
+
+\textbf{Interpretation.} \fillin{Two or three sentences comparing groups, e.g.\ whether women cited compatibility more often than men, or whether students cited commitment fear more than working respondents.} Each of the four reasons is addressed by specific features (Figure~\ref{fig:mapping}).
+
+\subsection{In-app survey and analysis pipeline}
+
+To support larger follow-up studies, \ProjectShort{} includes its own anonymous survey (version 2.0) with 20 Likert items across 11 dimensions, an attention-check item, an intention item (``I would like to be married within the next 3 years'') and demographics. Its analysis is automatic: Cronbach's $\alpha$ \cite{cronbach1951} for reliability, KMO and Bartlett tests with exploratory factor analysis for structure, Mann--Whitney U and Kruskal--Wallis tests with Holm correction for group differences, and logistic regression of intention on the barrier scores (odds ratios with 95\% confidence intervals). Responses are excluded if they fail the attention check, are completed in under 45 seconds, or give the same answer to every item. The pipeline was validated on 400 synthetic responses, which are flagged and never mixed with real data.
+
+% ---------------------------------------------------------------------
+\section{National data: the Marriage Observatory}
+\label{sec:nfhs}
+% ---------------------------------------------------------------------
+
+The Marriage Observatory uses official NFHS-3, NFHS-4 and NFHS-5 indicators from the DHS Program \cite{nfhs5,dhs}. Median age at first marriage is for women and men aged 25--49; ``married by 18'' is for women aged 20--24.
+
+\begin{table}[H]
+\centering
+\caption{National trend across three NFHS rounds}
+\label{tab:nfhsnational}
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Indicator} & \textbf{NFHS-3 (2005--06)} & \textbf{NFHS-4 (2015--16)} & \textbf{NFHS-5 (2019--21)} \\
+\midrule
+Median age at first marriage, women (years) & 17.4 & 19.0 & 18.9 \\
+Median age at first marriage, men (years) & 23.0 & 24.5 & 24.9 \\
+Women 20--24 married by 18 (\%) & 44.5 & 25.3 & 22.3 \\
+Women with secondary or higher education (\%) & 44.7 & 60.1 & 65.8 \\
+Total fertility rate & 2.7 & 2.2 & 2.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.95\textwidth, height=7.5cm,
+  xmin=-0.3, xmax=2.3,
+  ymin=15, ymax=27,
+  xtick={0,1,2},
+  xticklabels={{NFHS-3\\(2005--06)},{NFHS-4\\(2015--16)},{NFHS-5\\(2019--21)}},
+  xticklabel style={align=center, font=\small},
+  ylabel={Median age at first marriage (years)},
+  ymajorgrids, grid style={gray!25},
+  legend style={at={(0.02,0.98)}, anchor=north west, font=\small, draw=none},
+  nodes near coords, every node near coord/.append style={font=\footnotesize, yshift=2pt},
+  axis lines*=left
+]
+\addplot[thick, mark=*, color=red!70!black] coordinates {(0,17.4) (1,19.0) (2,18.9)};
+\addlegendentry{Women (25--49)}
+\addplot[thick, mark=square*, color=blue!70!black] coordinates {(0,23.0) (1,24.5) (2,24.9)};
+\addlegendentry{Men (25--49)}
+\end{axis}
+\end{tikzpicture}
+\caption{Median age at first marriage in India, NFHS-3 to NFHS-5}
+\label{fig:nfhstrend}
+\end{figure}
+
+\subsection{Education and age at marriage across states}
+
+Across 35 states and union territories in NFHS-5, states with more educated women marry later (Figure~\ref{fig:nfhsscatter}). In a regression of median marriage age on women's secondary education and bank-account ownership (both standardised), one standard deviation more education goes with marriage \textbf{1.40 years later} (95\% CI 1.02 to 1.79, $p < 0.001$, $R^2 = 0.555$). Bank-account ownership adds nothing once education is included ($-0.06$ years, $p = 0.82$). Spearman's rank correlation between education and marriage age is 0.81.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.95\textwidth, height=8.5cm,
+  xmin=48, xmax=100, ymin=17, ymax=24.5,
+  xlabel={Women with secondary or higher education (\%)},
+  ylabel={Median age at first marriage, women (years)},
+  grid=major, grid style={gray!20},
+  axis lines*=left,
+  every axis label/.append style={font=\small}
+]
+\addplot[only marks, mark=*, mark size=2pt, color=blue!60!black, fill opacity=0.7] coordinates {
+(51.0,17.5) (64.6,17.6) (60.1,17.7) (58.5,17.8) (58.1,18.0) (60.3,18.1) (55.6,18.6) (65.0,18.7)
+(60.3,18.8) (70.3,18.9) (66.9,19.0) (72.8,19.3) (71.3,19.3) (78.2,19.3) (71.9,19.5) (64.2,19.6)
+(67.7,19.7) (67.0,19.7) (78.4,20.4) (66.1,20.5) (78.6,20.5) (82.7,20.9) (83.3,21.1) (69.1,21.1)
+(78.4,21.3) (74.7,21.3) (96.1,21.5) (86.2,21.6) (78.0,21.7) (92.1,22.5) (84.7,23.4) (82.4,23.5)
+(74.3,23.6) (73.1,23.8) (80.2,23.9)};
+% Simple least-squares line: age = 10.54 + 0.135 x education
+\addplot[thick, dashed, color=red!70!black, domain=50:97] {10.54 + 0.1352*x};
+\node[font=\footnotesize, anchor=west] at (axis cs:51.0,17.5) {\ Bihar};
+\node[font=\footnotesize, anchor=north] at (axis cs:96.1,21.5) {Kerala};
+\node[font=\footnotesize, anchor=west] at (axis cs:80.2,23.9) {\ Nagaland};
+\node[font=\footnotesize, anchor=north west] at (axis cs:78.2,19.3) {Maharashtra};
+\node[font=\footnotesize, anchor=south east] at (axis cs:73.1,23.8) {Ladakh};
+\end{axis}
+\end{tikzpicture}
+\caption{Women's education and median age at first marriage, 35 states and union territories (NFHS-5). Dashed line: least-squares fit.}
+\label{fig:nfhsscatter}
+\end{figure}
+
+States above the line marry later than education alone predicts; states below it marry earlier. Ladakh (+3.5 years), Jammu \& Kashmir (+3.1) and Nagaland (+2.4) marry later than predicted. Kerala ($-2.0$), Maharashtra ($-1.9$) and West Bengal ($-1.7$) marry earlier: Kerala has the most educated women in India but a median marriage age of 21.5 years.
+
+\begin{table}[H]
+\centering
+\caption{NFHS regression results: education and median age at first marriage (women)}
+\label{tab:nfhsreg}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X c c c c}
+\toprule
+\textbf{Design} & \textbf{n} & \textbf{Effect of education} & \textbf{95\% CI} & \textbf{p} \\
+\midrule
+Cross-section, NFHS-5 (per 1 SD) & 35 states & +1.40 years & 1.02 to 1.79 & $<0.001$ \\
+First difference, NFHS-4 $\to$ 5 (per +1 pp) & 32 states & +0.059 years & $-0.005$ to 0.123 & 0.073 \\
+Two-way fixed effects, 3 rounds (per +1 pp) & 92 obs., 33 states & +0.031 years & $-0.005$ to 0.068 & 0.092 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Interpretation.} The cross-sectional link is strong. The two stronger designs, which compare each state with itself over time and so remove fixed differences in culture, religion and geography, point the same way (+0.3 years per 10 percentage points of education in the fixed-effects model) but are not significant at the 5\% level. Between NFHS-4 and NFHS-5 the national median barely moved (19.0 to 18.9), even though education rose by 5.3 points on average. These are state-level associations, not proof of individual causes, which is why the individual-level survey is needed.
+
+% ---------------------------------------------------------------------
+\section{Matching quality}
+\label{sec:matching}
+% ---------------------------------------------------------------------
+
+\subsection{Data and protocol}
+
+No real Indian matchmaking dataset is publicly available, so the matching engine was evaluated on synthetic data:
+\begin{itemize}
+  \item \textbf{3,000 synthetic users} with diverse genders and orientations (17.7\% LGBTQ+), cities, Blueprints and bios.
+  \item \textbf{118,640 simulated interactions} (34,720 likes and 83,920 passes, a like rate of 29.3\%) generated from a hidden ``true'' compatibility plus noise, giving 169 mutual matches.
+  \item Interactions split 80/20 into training (94,808) and test (23,832) sets. Every model was trained on the training set only; ranking was evaluated for the 2,684 users with at least one liked profile in the test set.
+\end{itemize}
+
+Metrics at $K = 5$ (the daily batch size): \textbf{Precision@5}, the share of the top five that the user liked; \textbf{NDCG@5}, which also rewards placing liked profiles higher; and \textbf{reciprocal hit rate@5}, the share of the top five that became mutual matches.
+
+\begin{table}[H]
+\centering
+\caption{Ranking quality against baselines (simulated test set, 2,684 users)}
+\label{tab:matching}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Method} & \textbf{Precision@5} & \textbf{NDCG@5} & \textbf{Reciprocal hit@5} \\
+\midrule
+Random order (baseline) & 0.320 & 0.506 & 0.003 \\
+Collaborative filtering only & 0.322 & 0.508 & 0.003 \\
+Content (compatibility) only & 0.334 & 0.538 & 0.003 \\
+Reciprocal model only & \textbf{0.351} & \textbf{0.576} & 0.003 \\
+Hybrid (deployed) & 0.349 & 0.568 & 0.003 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar, bar width=14pt,
+  width=0.95\textwidth, height=7cm,
+  ymin=0, ymax=0.65,
+  symbolic x coords={Random,CF only,Content only,Reciprocal only,Hybrid},
+  xtick=data, xticklabel style={font=\small},
+  ylabel={Score},
+  ymajorgrids, grid style={gray!25},
+  legend style={at={(0.02,0.98)}, anchor=north west, draw=none, font=\small},
+  nodes near coords, every node near coord/.append style={font=\scriptsize, rotate=90, anchor=west},
+  enlarge x limits=0.12, axis lines*=left
+]
+\addplot[fill=blue!45, draw=blue!60!black] coordinates {(Random,0.320) (CF only,0.322) (Content only,0.334) (Reciprocal only,0.351) (Hybrid,0.349)};
+\addlegendentry{Precision@5}
+\addplot[fill=orange!60, draw=orange!70!black] coordinates {(Random,0.506) (CF only,0.508) (Content only,0.538) (Reciprocal only,0.576) (Hybrid,0.568)};
+\addlegendentry{NDCG@5}
+\end{axis}
+\end{tikzpicture}
+\caption{Ranking quality by method (higher is better)}
+\label{fig:matchingbars}
+\end{figure}
+
+\textbf{Analysis.}
+\begin{itemize}
+  \item Every learned signal except collaborative filtering beats random order. The reciprocal model gives the largest gain: NDCG@5 rises from 0.506 to 0.576 (+14\%).
+  \item The hybrid is within 0.008 of the reciprocal model alone. We deploy the hybrid because it combines an explainable compatibility score with the learned model, and because collaborative filtering should help more once there are real, denser likes.
+  \item Collaborative filtering alone is barely better than random. The simulated like matrix is sparse and has no real ``taste'' structure, which is a known weakness of matrix factorisation on cold-start data.
+  \item The reciprocal hit rate is 0.003 for every method because only 169 of 118,640 simulated interactions are mutual matches, too few to tell the methods apart. This metric needs real data.
+  \item The reciprocal model's test ROC-AUC is 0.646. This is modest, as expected, because the simulated likes include deliberate noise.
+\end{itemize}
+
+% ---------------------------------------------------------------------
+\section{Fairness and stability}
+\label{sec:fairness}
+% ---------------------------------------------------------------------
+
+We measure how evenly attention is spread with the Gini coefficient: 0 means every profile receives the same attention, and 1 means all attention goes to one profile.
+
+\begin{table}[H]
+\centering
+\caption{Fairness and stability results}
+\label{tab:fairness}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{3.3cm} c c}
+\toprule
+\textbf{Measure} & \textbf{Data} & \textbf{Before} & \textbf{After} \\
+\midrule
+Gini of exposure (MMR + exposure re-ranking) & Simulated, 3,000 users & 0.404 & \textbf{0.103} \\
+Gini of likes received (ECDA daily batch) & Live database, 165 users, 2,019 pairs & 0.306 & \textbf{0.195} \\
+Effective matches, congestion-discounted (ECDA) & Live database & 75.2 & \textbf{76.6} \\
+Raw expected matches (ECDA) & Live database & 117.7 & 114.3 \\
+Blocking pairs in Gale--Shapley matching & Simulated, 30 matched pairs & -- & \textbf{0} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar, bar width=22pt,
+  width=0.8\textwidth, height=6.5cm,
+  ymin=0, ymax=0.5,
+  symbolic x coords={Exposure,Likes},
+  xticklabels={{Exposure (re-ranking)},{Likes received (ECDA)}},
+  xtick=data, xticklabel style={font=\small},
+  ylabel={Gini coefficient (lower is fairer)},
+  ymajorgrids, grid style={gray!25},
+  legend style={at={(0.98,0.98)}, anchor=north east, draw=none, font=\small},
+  nodes near coords, every node near coord/.append style={font=\footnotesize},
+  enlarge x limits=0.45, axis lines*=left
+]
+\addplot[fill=gray!50, draw=gray!70!black] coordinates {(Exposure,0.404) (Likes,0.306)};
+\addlegendentry{Before}
+\addplot[fill=green!50!black!60, draw=green!40!black] coordinates {(Exposure,0.103) (Likes,0.195)};
+\addlegendentry{After}
+\end{axis}
+\end{tikzpicture}
+\caption{Inequality of attention before and after fairness measures}
+\label{fig:gini}
+\end{figure}
+
+\textbf{Analysis.} Re-ranking cuts exposure inequality by three-quarters with only a small loss in relevance. On the live database, ECDA spreads likes much more evenly than showing everyone their own top five. It produces slightly fewer \emph{raw} expected matches (114.3 against 117.7) but more \emph{effective} matches (76.6 against 75.2), because fewer likes are wasted on people who cannot answer them all. This matches the result reported by Sekiya et al.\ \cite{sekiya2026}. Gale--Shapley matching on the simulated data produced 30 pairs with no blocking pairs, confirming stability.
+
+% ---------------------------------------------------------------------
+\section{Explainability}
+\label{sec:xai}
+% ---------------------------------------------------------------------
+
+Every match card carries (i) the four largest SHAP contributions from the reciprocal model, (ii) the Blueprint comparison, with agreements, partial agreements and clashes, and (iii) a one-line summary written by the LLM from those factors. An automated test checks that our closed-form SHAP values equal those of the \texttt{shap} library's \texttt{LinearExplainer} and that they sum exactly to the pair's log-odds minus the average.
+
+\screenshot{match_card.png}{Explainable match card with the ``What drove this match'' SHAP panel}{fig:matchcard}
+\screenshot{blueprint_view.png}{Life Blueprint comparison between two users}{fig:blueprint}
+
+% ---------------------------------------------------------------------
+\section{Safety classifiers}
+\label{sec:safety}
+% ---------------------------------------------------------------------
+
+\subsection{Data and protocol}
+
+The chat classifier was trained on 1,148 English and Hinglish messages generated from 70 templates (327 dowry, 264 scam, 202 toxic and 355 safe). Because messages from one template are near-duplicates, an ordinary random split leaks templates between training and test sets. Our first version scored a dowry F1 of 1.00 for exactly this reason. We therefore evaluate in two stricter ways:
+\begin{enumerate}
+  \item \textbf{Template-grouped cross-validation} (GroupKFold): all messages from a template are held out together.
+  \item \textbf{A hand-written challenge set} of 45 messages written separately from the templates, including indirect and Hinglish phrasing (for example, ``mummy keh rahi thi ki sone ka set toh banta hai'').
+\end{enumerate}
+
+\begin{table}[H]
+\centering
+\caption{Chat safety classifier: macro-F1 by model}
+\label{tab:safety}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Model} & \textbf{Grouped CV (mean $\pm$ SD)} & \textbf{Challenge set} & \textbf{Challenge accuracy} \\
+\midrule
+Keyword rules & 0.672 $\pm$ 0.081 & 0.302 & 0.400 \\
+TF-IDF + logistic regression & 0.737 $\pm$ 0.051 & 0.786 & 0.778 \\
+MiniLM + logistic regression & 0.645 $\pm$ 0.063 & 0.778 & 0.778 \\
+\textbf{Soft-vote ensemble (deployed)} & \textbf{0.750 $\pm$ 0.064} & \textbf{0.899} & \textbf{0.889} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Deployed ensemble on the challenge set: per-class results and confusion matrix}
+\label{tab:safetyclass}
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{lccc|cccc}
+\toprule
+ & & & & \multicolumn{4}{c}{\textbf{Predicted}} \\
+\textbf{True class} & \textbf{Precision} & \textbf{Recall} & \textbf{F1} & Dowry & Scam & Toxic & Safe \\
+\midrule
+Dowry (9) & 0.750 & 1.000 & 0.857 & \textbf{9} & 0 & 0 & 0 \\
+Scam (9)  & 0.889 & 0.889 & 0.889 & 0 & \textbf{8} & 0 & 1 \\
+Toxic (9) & 1.000 & 1.000 & 1.000 & 0 & 0 & \textbf{9} & 0 \\
+Safe (18) & 0.933 & 0.778 & 0.848 & 3 & 1 & 0 & \textbf{14} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Error analysis.}
+\begin{itemize}
+  \item \textbf{Rules fail on indirect language.} Keyword rules missed 7 of 9 challenge dowry messages, such as ``Our son is an engineer, so naturally there are expectations from the girl's family'' and ``hamari demand zyada nahi hai bas ek gaadi''. Dowry demands are rarely stated directly, which is why a learned model is needed.
+  \item \textbf{The ensemble catches every dowry message}, at the cost of 3 false alarms on safe messages that discuss weddings and family. We accept this trade-off: a false alarm only shows the recipient a private information card, while a missed dowry demand is the more serious error.
+  \item \textbf{Combining models helps.} TF-IDF is better on exact phrasing and MiniLM on paraphrases; the ensemble beats both on the challenge set.
+\end{itemize}
+
+The fake-profile detector (IsolationForest) reached a ROC-AUC of about 0.999 against synthetic fake profiles. This figure is high because the synthetic fakes are extreme by construction; real fake profiles would be harder to detect.
+
+\screenshot{dowry_warning.png}{Private anti-dowry warning shown to the recipient in chat}{fig:dowry}
+
+% ---------------------------------------------------------------------
+\section{Validation of the research methods}
+% ---------------------------------------------------------------------
+
+Several research methods were checked on simulated data where the right answer is known, so they can be trusted once real data arrive.
+
+\begin{table}[H]
+\centering
+\caption{Validation of research methods on data with a known answer}
+\label{tab:validation}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.4cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{3.6cm}}
+\toprule
+\textbf{Method} & \textbf{Check} & \textbf{Result} \\
+\midrule
+Persona clustering (KMeans, $k$ by elbow and silhouette) & Recover 7 known personas from synthetic survey responses & Adjusted Rand Index $\approx$ 0.83 \\
+Feature-effect estimators (Readiness Index) & Simulated panel of 2,000 check-ins; true effect of using a feature = $-8$ barrier points; users with bigger barriers more likely to use it & Naive $-10.55$; AIPW $-8.36$; encouragement-design (CACE) $-9.27$ \\
+SHAP implementation & Compare with \texttt{shap.LinearExplainer} & Identical values \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The naive comparison overstates the effect by 32\% because people who need help most are the ones who use the feature. The doubly robust AIPW estimator recovers the true value closely. Once enough real users take the Readiness check-in twice, the same code can estimate which features actually reduce barriers.
+
+% ---------------------------------------------------------------------
+\section{User study}
+% ---------------------------------------------------------------------
+
+A blind evaluation is built into the app (\texttt{/study}). Each participant rates six text-only profiles, three from \ProjectShort's ranker and three random profiles from the same eligible pool, shuffled so the participant does not know which are which. Photos are hidden to remove attractiveness as a confound. Participants then complete the 10-item System Usability Scale (SUS) \cite{brooke1996}.
+
+\begin{table}[H]
+\centering
+\caption{User study results}
+\label{tab:userstudy}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{lc}
+\toprule
+\textbf{Measure} & \textbf{Value} \\
+\midrule
+Participants & \fillin{n} \\
+Mean interest rating, \ProjectShort{} picks (1--5) & \fillin{ } \\
+Mean interest rating, random picks (1--5) & \fillin{ } \\
+Wilcoxon signed-rank test & $Z = $ \fillin{ }, $p = $ \fillin{ }, $r = $ \fillin{ } \\
+Mean SUS score (0--100; 68 is average) & \fillin{ } \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ---------------------------------------------------------------------
+\section{Software testing}
+% ---------------------------------------------------------------------
+
+\begin{table}[H]
+\centering
+\caption{Software testing summary}
+\label{tab:testing}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.8cm} >{\raggedright\arraybackslash}X c}
+\toprule
+\textbf{Test suite} & \textbf{What it covers} & \textbf{Result} \\
+\midrule
+ML unit tests (pytest, 12 files) & Scoring, reciprocal model and SHAP, ECDA, Gale--Shapley stability, fairness, safety NLP, LLM moderation, conversation stages, events, research statistics, readiness, seeding & 94 / 94 passed \\
+End-to-end: research features & Survey submission and guard trigger, readiness check-ins, study flow, Money Map, tone coach, observatory & 30 / 30 passed \\
+End-to-end: likes and matching & Like, accept, decline, undo, chat permission after mutual match & 16 / 16 passed \\
+Realtime chat & Message from one user appears for the other without a page refresh & Passed \\
+Web build & TypeScript type check and ESLint & No errors \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------------
+\section{Screens of the application}
+% ---------------------------------------------------------------------
+
+\screenshot{likes_page.png}{Likes page: people who liked the user, with accept and decline}{fig:likes}
+\screenshot{research_dashboard.png}{Research Lab dashboard}{fig:research}
+
+% ---------------------------------------------------------------------
+\section{Limitations}
+% ---------------------------------------------------------------------
+
+\begin{itemize}
+  \item \textbf{Simulated training data.} The matching models were trained and tested on simulated interactions. The results show that the pipeline works and that each component behaves as intended; they do not show how well it predicts real attraction.
+  \item \textbf{Convenience sample.} The Google Forms survey reached mostly urban, educated young people through our own networks, so it does not represent all young Indians.
+  \item \textbf{Self-report and cross-section.} Survey answers are self-reported at one point in time; they show associations, not causes.
+  \item \textbf{Ecological NFHS analysis.} State-level relationships do not prove that the same holds for individuals, and the two stronger designs were not significant at the 5\% level.
+  \item \textbf{Small safety dataset.} The classifier was trained on template-generated messages and tested on a 45-message challenge set; it needs real, consented chat data to be fully trusted.
+  \item \textbf{LLM output.} The simulator and talking-points helper depend on free LLM tiers. Their output is labelled as a conversation starter, not advice, and can vary between runs.
+\end{itemize}

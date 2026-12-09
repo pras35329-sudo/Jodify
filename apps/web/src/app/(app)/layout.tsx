@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { AppShell } from "@/components/app-shell";
+import { requireProfile } from "@/lib/me";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 
@@ -10,25 +11,20 @@ export const dynamic = "force-dynamic";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   if (!isSupabaseConfigured) redirect("/login");
   const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  const { user, profile } = await requireProfile<{
+    display_name: string | null;
+    role: string;
+    onboarding_completed: boolean;
+    aadhaar_verified: boolean;
+  }>(supabase, "display_name, role, onboarding_completed, aadhaar_verified");
 
-  const [{ data: profile }, { data: photo }] = await Promise.all([
-    supabase
-      .from("profiles")
-      .select("display_name, role, onboarding_completed")
-      .eq("id", user.id)
-      .maybeSingle(),
-    supabase
-      .from("photos")
-      .select("storage_path")
-      .eq("user_id", user.id)
-      .order("is_primary", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
-  ]);
+  const { data: photo } = await supabase
+    .from("photos")
+    .select("storage_path")
+    .eq("user_id", user.id)
+    .order("is_primary", { ascending: false })
+    .limit(1)
+    .maybeSingle();
 
   let avatarUrl: string | null = null;
   if (photo?.storage_path) {
@@ -50,6 +46,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         avatarUrl,
         isAdmin: profile?.role === "admin" || profile?.role === "moderator",
         onboarded: !!profile?.onboarding_completed,
+        verified: !!profile?.aadhaar_verified,
       }}
     >
       {children}

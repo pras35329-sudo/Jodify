@@ -29,7 +29,6 @@ FEATURE_NAMES = [
     "conflict",
     "bio_semantic",
     "life_goals",
-    "hard_conflicts",
     "age_gap",
     "same_city",
     "target_popularity",
@@ -43,7 +42,13 @@ def _jaccard(a, b) -> float:
 
 
 def pair_features(a: dict, b: dict, target_popularity: float = 0.0) -> List[float]:
-    """Directional features for "does A like B" (b is the target)."""
+    """Directional features for "does A like B" (b is the target).
+
+    Note: a "hard blueprint clashes" count was tried and dropped — trained on
+    the synthetic interactions it got a POSITIVE coefficient (an artefact of the
+    synthetic ground truth, and collinear with `blueprint`). Hard clashes are
+    penalised in scoring.compatibility instead, where the direction is fixed.
+    """
     bio = scoring.semantic_similarity(a.get("bio_embedding"), b.get("bio_embedding"))
     lg = scoring.life_goals(a, b)
     age_a, age_b = a.get("age"), b.get("age")
@@ -58,7 +63,6 @@ def pair_features(a: dict, b: dict, target_popularity: float = 0.0) -> List[floa
         scoring.conflict_compat(a, b),
         bio if bio is not None else 0.5,
         lg if lg is not None else 0.5,
-        float(len(scoring.hard_conflicts(a, b))),
         age_gap,
         same_city,
         float(target_popularity),
@@ -74,8 +78,9 @@ def harmonic_mean(p: float, q: float) -> float:
 class ReciprocalModel:
     """Thin wrapper around a scikit-learn classifier."""
 
-    def __init__(self, clf=None):
+    def __init__(self, clf=None, feature_means: Optional[List[float]] = None):
         self.clf = clf
+        self.feature_means = feature_means  # SHAP background (training means)
 
     # --- training ---
     def fit(self, X: List[List[float]], y: List[int]) -> "ReciprocalModel":
@@ -84,7 +89,28 @@ class ReciprocalModel:
         clf = LogisticRegression(max_iter=1000, class_weight="balanced")
         clf.fit(X, y)
         self.clf = clf
+        n = len(X)
+        self.feature_means = [sum(row[j] for row in X) / n for j in range(len(X[0]))]
         return self
+
+    # --- explainability (SHAP) ---
+    def shap_values(self, a: dict, b: dict, target_popularity: float = 0.0) -> Optional[Dict]:
+        """Exact SHAP values for "does A like B", in log-odds.
+
+        For a linear model f(x) = β₀ + β·x with independent features, the SHAP
+        value of feature i is φᵢ = βᵢ · (xᵢ − E[xᵢ]) (Lundberg & Lee 2017; this
+        is what shap.LinearExplainer computes). They sum exactly to
+        f(x) − E[f(x)], so every point of the score is attributed.
+        """
+        if self.clf is None or self.feature_means is None:
+            return None
+        x = pair_features(a, b, target_popularity)
+        beta = self.clf.coef_[0]
+        if len(beta) != len(x):
+            return None
+        phi = {name: float(beta[i] * (x[i] - self.feature_means[i])) for i, name in enumerate(FEATURE_NAMES)}
+        base = float(self.clf.intercept_[0] + sum(beta[i] * self.feature_means[i] for i in range(len(x))))
+        return {"values": phi, "base_log_odds": base, "log_odds": base + sum(phi.values())}
 
     def coefficients(self) -> Dict[str, float]:
         if self.clf is None:
@@ -127,13 +153,16 @@ class ReciprocalModel:
         import joblib
 
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        joblib.dump(self.clf, path)
+        joblib.dump({"clf": self.clf, "feature_means": self.feature_means}, path)
 
     @classmethod
     def load(cls, path: str) -> "ReciprocalModel":
         import joblib
 
-        return cls(joblib.load(path))
+        obj = joblib.load(path)
+        if isinstance(obj, dict):  # current format
+            return cls(obj["clf"], obj.get("feature_means"))
+        return cls(obj)  # older files stored only the classifier
 
 
 def build_training_set(

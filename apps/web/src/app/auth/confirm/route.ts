@@ -5,9 +5,10 @@ import { createClient } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
 
 /**
- * Magic-link / OTP callback. Supabase redirects here after the user clicks the
- * email link. We exchange the code (PKCE) or verify the token hash, which sets
- * the session cookies, then send the user on.
+ * OAuth (Google) + magic-link callback. Supabase redirects here with either a
+ * PKCE `code` or a `token_hash`; we exchange it for a session (sets cookies)
+ * and send the user on. Any failure is passed back to /login as a readable
+ * reason instead of silently bouncing to the sign-in page.
  */
 export async function GET(request: Request) {
   const { searchParams, origin: rawOrigin } = new URL(request.url);
@@ -16,20 +17,37 @@ export async function GET(request: Request) {
   const code = searchParams.get("code");
   const tokenHash = searchParams.get("token_hash");
   const type = searchParams.get("type");
-  const next = searchParams.get("next") ?? "/account";
+  const rawNext = searchParams.get("next") ?? "/account";
+  // Only allow same-site relative paths (no open redirect).
+  const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/account";
 
-  const supabase = createClient();
+  const fail = (reason: string) =>
+    NextResponse.redirect(`${origin}/login?error=${encodeURIComponent(reason)}`);
 
-  if (code) {
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (!error) return NextResponse.redirect(`${origin}${next}`);
-  } else if (tokenHash && type) {
-    const { error } = await supabase.auth.verifyOtp({
-      type: type as any,
-      token_hash: tokenHash,
-    });
-    if (!error) return NextResponse.redirect(`${origin}${next}`);
+  // The provider itself reported a problem (e.g. user cancelled on Google).
+  const providerError = searchParams.get("error_description") ?? searchParams.get("error");
+  if (providerError) return fail(providerError);
+
+  try {
+    const supabase = createClient();
+    if (code) {
+      const { error } = await supabase.auth.exchangeCodeForSession(code);
+      if (!error) return NextResponse.redirect(`${origin}${next}`);
+      // Most common cause: the sign-in started on a different address
+      // (e.g. phone IP vs localhost), so the browser lost the PKCE verifier.
+      return fail(
+        /code verifier|code_verifier|both auth code and code verifier/i.test(error.message)
+          ? "Sign-in started on a different address. Please start again from this page."
+          : error.message,
+      );
+    }
+    if (tokenHash && type) {
+      const { error } = await supabase.auth.verifyOtp({ type: type as any, token_hash: tokenHash });
+      if (!error) return NextResponse.redirect(`${origin}${next}`);
+      return fail("This sign-in link has expired or was already used. Please request a new one.");
+    }
+  } catch {
+    return fail("We couldn't reach the sign-in server. Please try again in a minute.");
   }
-
-  return NextResponse.redirect(`${origin}/login?error=link_expired`);
+  return fail("That sign-in link is incomplete. Please try again.");
 }

@@ -266,7 +266,40 @@ def hybrid_score(
     return min(1.0, hybrid), merged
 
 
-def _card(me: dict, c: dict, score: float, comps: dict, liked_you: bool) -> dict:
+SHAP_LABELS = {
+    "blueprint": "Life Blueprint fit",
+    "values": "Shared values",
+    "personality": "Temperament",
+    "interests": "Shared interests",
+    "financial": "Money attitudes",
+    "conflict": "How you handle conflict",
+    "bio_semantic": "Similar outlook (bios)",
+    "life_goals": "Life goals (timeline, kids)",
+    "age_gap": "Age difference",
+    "same_city": "Same city",
+}
+
+
+def shap_drivers(models: dict, me: dict, c: dict, pop_me: float = 0.0, pop_c: float = 0.0, top: int = 4) -> List[dict]:
+    """SHAP explanation of the reciprocal score (F18 / CLAUDE §5.2).
+
+    Averages the exact linear-SHAP values of both directions — why you'd like
+    them and why they'd like you — so the card explains the MUTUAL prediction.
+    Popularity is excluded from display ("you're popular" isn't a reason).
+    """
+    rm = models.get("reciprocal")
+    if rm is None:
+        return []
+    ab = rm.shap_values(me, c, pop_c)
+    ba = rm.shap_values(c, me, pop_me)
+    if not ab or not ba:
+        return []
+    mutual = {k: (ab["values"][k] + ba["values"][k]) / 2 for k in ab["values"] if k in SHAP_LABELS}
+    ranked = sorted(mutual.items(), key=lambda kv: -abs(kv[1]))[:top]
+    return [{"feature": k, "label": SHAP_LABELS[k], "shap": round(v, 3)} for k, v in ranked]
+
+
+def _card(me: dict, c: dict, score: float, comps: dict, liked_you: bool, drivers: Optional[List[dict]] = None) -> dict:
     sentence, factors = scoring.explanation(me, c)
     return {
         "candidate_id": c["id"],
@@ -274,6 +307,7 @@ def _card(me: dict, c: dict, score: float, comps: dict, liked_you: bool) -> dict
         "components": {k: round(v, 4) for k, v in comps.items()},
         "explanation": sentence,
         "factors": factors,
+        "shap": drivers or [],
         "worth_discussing": scoring.worth_discussing(me, c),
         "liked_you": liked_you,
         "blueprint_comparison": scoring.blueprint_comparison(me, c),
@@ -357,8 +391,72 @@ def daily_matches(user_id: str, limit: int = DAILY_LIMIT) -> List[dict]:
                 on_conflict="user_id,candidate_id,suggested_on",
             ).execute()
 
-    return [_card(me, profiles[cid], relevance[cid], comp_by.get(cid, {}), cid in liked_me)
+    pm = pop.get(user_id, 0) / max_pop
+    return [_card(me, profiles[cid], relevance[cid], comp_by.get(cid, {}), cid in liked_me,
+                  shap_drivers(models, me, profiles[cid], pm, pop.get(cid, 0) / max_pop))
             for cid in ordered[:limit]]
+
+
+def pair_cards(user_id: str, candidate_ids: List[str]) -> List[dict]:
+    """Explainable cards for specific people (e.g. everyone who liked you), so
+    you can see WHY you'd match before accepting or declining."""
+    if not candidate_ids:
+        return []
+    sb = service_client()
+    models = _load_models()
+    refresh_interest_idf(sb)
+    profiles = load_profiles(sb, [user_id] + candidate_ids)
+    me = profiles.get(user_id)
+    if not me:
+        return []
+    liked_me = _likes_toward(sb, user_id)
+    pop = _like_counts(sb, candidate_ids + [user_id])
+    max_pop = max(pop.values()) if pop else 1
+    out = []
+    for cid in candidate_ids:
+        c = profiles.get(cid)
+        if not c:
+            continue
+        hyb, comps = hybrid_score(
+            me, c, models, pop.get(user_id, 0) / max_pop, pop.get(cid, 0) / max_pop,
+            c_liked_me=cid in liked_me,
+        )
+        out.append(_card(me, c, hyb, comps, cid in liked_me,
+                         shap_drivers(models, me, c, pop.get(user_id, 0) / max_pop, pop.get(cid, 0) / max_pop)))
+    return out
+
+
+def study_candidates(user_id: str, per_arm: int = 3, seed: Optional[int] = None) -> List[dict]:
+    """Blind evaluation set: our ranker's top-k vs k random eligible people.
+
+    Both arms come from the SAME hard-filtered pool (so 'random' is a fair
+    baseline, not obviously-wrong people), then the six are shuffled. The arm
+    is stored server-side and never shown to the participant.
+    """
+    import random
+
+    sb = service_client()
+    models = _load_models()
+    refresh_interest_idf(sb)
+    rpc = sb.rpc("match_candidates", {"p_user": user_id, "p_limit": CANDIDATE_FANOUT}).execute()
+    pool = [r["candidate_id"] for r in (rpc.data or [])]
+    if len(pool) < per_arm * 2:
+        return []
+    profiles = load_profiles(sb, [user_id] + pool)
+    me = profiles.get(user_id)
+    if not me:
+        return []
+    rel = {}
+    for cid in pool:
+        if cid in profiles:
+            rel[cid], _ = hybrid_score(me, profiles[cid], models, 0.0, 0.0)
+    ranked = sorted(rel, key=lambda c: -rel[c])
+    model_arm = ranked[:per_arm]
+    rng = random.Random(seed if seed is not None else hash(user_id) & 0xFFFF)
+    random_arm = rng.sample(ranked[per_arm:], per_arm)
+    items = [{"candidate_id": c, "arm": "model"} for c in model_arm] + [{"candidate_id": c, "arm": "random"} for c in random_arm]
+    rng.shuffle(items)
+    return items
 
 
 # --- whole-population daily batch (ECDA) ---------------------------------------

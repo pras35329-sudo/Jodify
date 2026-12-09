@@ -1,0 +1,2024 @@
+% =====================================================================
+%  Jodify — B.Tech Final Year Project Report (Black Book)
+%  Veermata Jijabai Technological Institute, Mumbai
+%  SINGLE-FILE VERSION: paste into Overleaf (compiler: pdfLaTeX) and compile twice.
+%  Screenshots are optional: upload images into a folder named figures/;
+%  red placeholder boxes are shown until they exist.
+% =====================================================================
+\documentclass[12pt,a4paper,oneside]{report}
+
+% ---------- Page layout ----------
+\usepackage[a4paper,left=1.5in,right=1in,top=1in,bottom=1in,headheight=15pt,footskip=0.5in]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+
+% ---------- Fonts and encoding ----------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{newtxtext,newtxmath}   % Times-like text and maths
+\usepackage{microtype}
+
+% ---------- Maths, tables, figures ----------
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{makecell}
+\usepackage[table]{xcolor}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf,skip=6pt}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\setlist{itemsep=2pt,topsep=4pt}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{listings}
+\lstset{basicstyle=\ttfamily\small,breaklines=true,frame=single,columns=fullflexible}
+
+% ---------- Diagrams and charts ----------
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds,calc}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+
+% ---------- Chapter headings ----------
+\usepackage{titlesec}
+\titleformat{\chapter}[display]
+  {\normalfont\bfseries\centering}
+  {\Large\MakeUppercase{\chaptertitlename}\ \thechapter}{8pt}{\LARGE}
+\titlespacing*{\chapter}{0pt}{0pt}{24pt}
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection}{1em}{}
+\titleformat{\subsection}{\normalfont\normalsize\bfseries}{\thesubsection}{1em}{}
+
+% ---------- Header and footer: "VJTI, Mumbai ... Page x" ----------
+\usepackage{fancyhdr}
+\fancypagestyle{vjti}{%
+  \fancyhf{}
+  \fancyhead[R]{\small\itshape Jodify}
+  \fancyfoot[L]{\small VJTI, Mumbai}
+  \fancyfoot[R]{\small Page \thepage}
+  \renewcommand{\headrulewidth}{0.4pt}
+  \renewcommand{\footrulewidth}{0.4pt}}
+\fancypagestyle{plain}{%   % chapter opening pages
+  \fancyhf{}
+  \fancyfoot[L]{\small VJTI, Mumbai}
+  \fancyfoot[R]{\small Page \thepage}
+  \renewcommand{\headrulewidth}{0pt}
+  \renewcommand{\footrulewidth}{0.4pt}}
+
+% ---------- Lists of figures/tables ----------
+\usepackage{tocloft}
+\renewcommand{\cftchapleader}{\cftdotfill{\cftdotsep}}
+
+% ---------- Links (load last) ----------
+\usepackage[hidelinks]{hyperref}
+
+% =====================================================================
+%  Project details — edit here once; used throughout the report
+% =====================================================================
+\newcommand{\ProjectTitle}{Jodify: An Inclusive, AI-Powered Matrimony Platform that Addresses Why Younger Generations Delay Commitment and Marriage}
+\newcommand{\ProjectShort}{Jodify}
+\newcommand{\GuideName}{Dr.\ Vijay K.\ Sambhe}
+\newcommand{\HODName}{Dr.\ V.\ B.\ Nikam}
+\newcommand{\AcademicYear}{2026--2027}
+\newcommand{\Batch}{2023--27}
+\newcommand{\Degree}{Bachelor of Technology in Computer Engineering \& Information Technology}
+\newcommand{\Dept}{Department of Computer Engineering \& Information Technology}
+\newcommand{\Institute}{Veermata Jijabai Technological Institute}
+
+% Placeholder marker. Everything in red must be filled in before printing.
+\newcommand{\fillin}[1]{\textcolor{red}{[#1]}}
+
+% Screenshot: includes figures/<file> if it exists, otherwise draws a labelled box.
+\newcommand{\screenshot}[4][0.85]{%
+  \begin{figure}[H]
+    \centering
+    \IfFileExists{figures/#2}{%
+      \includegraphics[width=#1\textwidth]{figures/#2}%
+    }{%
+      \fbox{\parbox[c][5.5cm][c]{#1\textwidth}{\centering\color{red}
+        Screenshot to insert: \texttt{\detokenize{figures/#2}}\\[4pt]\small #3}}%
+    }
+    \caption{#3}
+    \label{#4}
+  \end{figure}}
+
+\renewcommand{\bibname}{References}
+
+\begin{document}
+
+% =====================================================================
+%  FRONT MATTER (roman page numbers)
+% =====================================================================
+\pagenumbering{roman}
+
+% ---------------- Title page ----------------
+\begin{titlepage}
+\thispagestyle{empty}
+\begin{center}
+\vspace*{-0.5cm}
+{\LARGE\bfseries JODIFY}\\[6pt]
+{\large\bfseries An Inclusive, AI-Powered Matrimony Platform that Addresses\\
+Why Younger Generations Delay Commitment and Marriage}\\[1.2cm]
+
+Submitted in partial fulfillment of the requirements\\
+for the degree of\\
+Bachelor of Technology in\\
+Computer Engineering \& Information Technology\\[4pt]
+by\\[0.6cm]
+
+\begin{tabular}{ll}
+Ayush Udhav Ambhugekar   & 231080005 \\
+Abhiman Avinash Shirsath & 231080064 \\
+Pramod Zumbar Sirsath    & 231080068 \\
+Uday Madhukar Waghmare   & 231080078 \\
+\end{tabular}\\[0.9cm]
+
+{\normalsize Under the guidance of}\\[4pt]
+{\large\bfseries \GuideName}\\[1cm]
+
+\IfFileExists{figures/vjti_logo.png}{%
+  \includegraphics[width=3.2cm]{figures/vjti_logo.png}%
+}{%
+  \fbox{\parbox[c][3cm][c]{3.2cm}{\centering\color{red}\small VJTI logo\\ figures/vjti\_logo.png}}%
+}\\[0.8cm]
+
+{\large\bfseries \Dept}\\[4pt]
+{\large\bfseries \Institute}\\[2pt]
+{\normalsize (An Autonomous Institute affiliated to the University of Mumbai)}\\[2pt]
+{\normalsize Mumbai -- 400019}\\[8pt]
+{\normalsize B.Tech (Computer Engineering \& IT), Batch \Batch}\\[2pt]
+{\normalsize Academic Year \AcademicYear}
+\end{center}
+\end{titlepage}
+
+\pagestyle{vjti}
+
+% ---------------- Statement of Candidates ----------------
+\chapter*{Statement of Candidates}
+\addcontentsline{toc}{chapter}{Statement of Candidates}
+
+We state that the work in this project report, titled \textbf{``\ProjectTitle''}, is our own work. It was carried out under the guidance of \GuideName{} in the \Dept, \Institute, Mumbai.
+
+This report reflects the work done during our candidature. It has not been submitted, in whole or in part, for any other degree or diploma. Where we have used the work of others, we have cited it in the text and listed it in the References.
+
+\vspace{1.5cm}
+\renewcommand{\arraystretch}{2.2}
+\begin{center}
+\begin{tabular}{p{6cm} p{3cm} p{4cm}}
+\toprule
+\textbf{Name} & \textbf{Roll No.} & \textbf{Signature} \\
+\midrule
+Ayush Udhav Ambhugekar   & 231080005 & \\
+Abhiman Avinash Shirsath & 231080064 & \\
+Pramod Zumbar Sirsath    & 231080068 & \\
+Uday Madhukar Waghmare   & 231080078 & \\
+\bottomrule
+\end{tabular}
+\end{center}
+\renewcommand{\arraystretch}{1}
+
+\vspace{1cm}
+Date: \fillin{dd/mm/yyyy} \hfill Place: Mumbai
+
+
+% ---------------- Approval Sheet ----------------
+\chapter*{Approval Sheet}
+\addcontentsline{toc}{chapter}{Approval Sheet}
+
+The project report entitled \textbf{``\ProjectTitle''}, submitted by
+
+\begin{center}
+\begin{tabular}{ll}
+Ayush Udhav Ambhugekar   & (231080005) \\
+Abhiman Avinash Shirsath & (231080064) \\
+Pramod Zumbar Sirsath    & (231080068) \\
+Uday Madhukar Waghmare   & (231080078) \\
+\end{tabular}
+\end{center}
+
+is approved for the degree of \textbf{\Degree}.
+
+\vspace{2.5cm}
+\begin{center}
+\begin{tabular}{p{6.5cm} p{6.5cm}}
+\rule{5.5cm}{0.4pt} & \rule{5.5cm}{0.4pt} \\
+\textbf{Examiner} & \textbf{Project Guide} \\
+ & Dr.\ V.\ K.\ Sambhe \\
+\end{tabular}
+\end{center}
+
+\vspace{1.5cm}
+Date: \hfill Place: Mumbai
+
+
+% ---------------- Certificate ----------------
+\chapter*{Certificate}
+\addcontentsline{toc}{chapter}{Certificate}
+
+This is to certify that
+
+\begin{center}
+\begin{tabular}{ll}
+Ayush Udhav Ambhugekar   & (231080005) \\
+Abhiman Avinash Shirsath & (231080064) \\
+Pramod Zumbar Sirsath    & (231080068) \\
+Uday Madhukar Waghmare   & (231080078) \\
+\end{tabular}
+\end{center}
+
+students of B.Tech (Computer Engineering \& IT), \Institute, Mumbai, have satisfactorily completed the project titled \textbf{``\ProjectTitle''} in partial fulfilment of the requirements for the degree of \Degree, during the academic year \AcademicYear.
+
+\vspace{3cm}
+\begin{center}
+\begin{tabular}{p{6.5cm} p{6.5cm}}
+\rule{5.5cm}{0.4pt} & \rule{5.5cm}{0.4pt} \\
+\textbf{Project Guide} & \textbf{Head of Department} \\
+\GuideName & \HODName \\
+\Dept & \Dept \\
+VJTI, Mumbai & VJTI, Mumbai \\
+\end{tabular}
+\end{center}
+
+\vspace{1.5cm}
+Date: \fillin{dd/mm/yyyy} \hfill Place: Mumbai
+
+
+% ---------------- Acknowledgement ----------------
+\chapter*{Acknowledgement}
+\addcontentsline{toc}{chapter}{Acknowledgement}
+
+We thank our project guide, \GuideName, for steady guidance, honest feedback and patience at every stage of this project.
+
+We thank \HODName, Head of the \Dept, and the faculty and staff of the department for the facilities and support we received throughout the year.
+
+We are grateful to every student, friend and family member who answered our Google Forms survey and shared it further. Their candid answers gave this project its direction. We also thank the classmates who tested the application and told us plainly what did not work.
+
+We acknowledge the open-source communities behind Next.js, Supabase, FastAPI, scikit-learn, statsmodels and sentence-transformers, on which this project is built. We also thank the International Institute for Population Sciences and the DHS Program for making the National Family Health Survey data publicly available.
+
+\vspace{1.5cm}
+\begin{flushright}
+Ayush Udhav Ambhugekar\\
+Abhiman Avinash Shirsath\\
+Pramod Zumbar Sirsath\\
+Uday Madhukar Waghmare
+\end{flushright}
+
+
+% ---------------- Introduction / Problem Statement / Report Orientation ----------------
+\chapter*{Introduction}
+\addcontentsline{toc}{chapter}{Introduction}
+
+Young Indians are marrying later than their parents did. In the National Family Health Survey (NFHS), the median age at first marriage for women aged 25--49 rose from 17.4 years in NFHS-3 (2005--06) to 18.9 years in NFHS-5 (2019--21). Over the same period, the share of women aged 20--24 who were married before 18 fell from 44.5\% to 22.3\%.
+
+Our own survey of students and young professionals, run on Google Forms, saw the same trend from the inside. Most respondents were \textbf{not afraid of marriage; they were delaying it}. Four reasons came up again and again: too few suitable options, introversion, worry about compatibility, and fear of commitment.
+
+Existing matrimony websites do little about these reasons. They offer long lists of profiles filtered by caste, religion and income, with little help in judging whether two people will get along after marriage. Dating apps solve part of the problem but encourage endless swiping and short-term behaviour.
+
+\ProjectShort{} is a web platform designed around the four reasons. It matches people on life expectations, values and conflict style; explains every match; limits each user to five considered matches a day; and gives shy users structured ways to start a conversation. It is inclusive of all genders and orientations, and it treats staying single as a valid choice.
+
+\chapter*{Problem Statement}
+\addcontentsline{toc}{chapter}{Problem Statement}
+
+\begin{center}
+\begin{minipage}{0.9\textwidth}
+\large\itshape
+Why do younger generations avoid commitments and marriage, and how can a technology platform reduce the barriers for those who do want a life partner?
+\end{minipage}
+\end{center}
+
+The project has two parts. The \textbf{research} part measures what holds young people back, using our survey and national NFHS data. The \textbf{engineering} part builds and evaluates a platform in which every feature targets one of those barriers.
+
+\chapter*{Report Orientation}
+\addcontentsline{toc}{chapter}{Report Orientation}
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{>{\bfseries}l X}
+\toprule
+Chapter & What it covers \\
+\midrule
+1. Introduction & Background, the four reasons found in our survey, motivation, scope and design principles \\
+2. Literature Survey & Marriage trends in India, online matching, reciprocal recommenders, stable matching, explainability and fairness; comparison of platforms; research gap \\
+3. Problem Statement & Elaboration of the problem, objectives and constraints \\
+4. Proposed System & User journey and features, grouped by the reason each one addresses \\
+5. System Architecture & Architecture, matching pipeline, algorithms, safety models, data model, security and technology stack \\
+6. Results and Analysis & Survey findings, NFHS analysis, matching, fairness, explainability and classifier results, testing and limitations \\
+7. Future Work & Planned extensions \\
+8. Conclusion & Summary of contributions \\
+9. References & Cited works \\
+Appendix & Questionnaire, API endpoints, setup instructions and screenshots \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+\clearpage
+\tableofcontents
+\clearpage
+\listoffigures
+\clearpage
+\listoftables
+
+% ---------------- Abstract ----------------
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+
+Marriage in India is being postponed: NFHS data show women's median age at first marriage rising from 17.4 to 18.9 years between 2005--06 and 2019--21. Our Google Forms survey of young people found that most were not afraid of marriage but were delaying it, for four main reasons: too few suitable options, introversion, compatibility concerns and fear of commitment.
+
+We designed and built \ProjectShort, an inclusive, AI-powered matrimony platform in which each feature addresses one of these reasons. The matching engine applies hard filters, retrieves candidates by sentence-embedding similarity, and scores each pair on a ``Life Blueprint'' of post-marriage expectations, values, money habits and conflict style. A reciprocal logistic-regression model predicts interest in both directions, and the two probabilities are combined by a harmonic mean so that one-sided matches score low. A daily batch based on exposure-constrained deferred acceptance gives each user at most five matches and caps the attention any one profile receives. Every match is explained with exact SHAP values.
+
+For introverted users the platform offers guided conversation stages, AI prompts and a tone coach. For users unsure about commitment it offers timeline matching, a Readiness Index, a Future Together simulator and a Monte Carlo ``Money Map''. A safety layer detects dowry demands, scams and abuse in chat using an ensemble of TF-IDF and MiniLM classifiers.
+
+On 3,000 simulated users and 118,640 interactions, the reciprocal model reached a test ROC-AUC of 0.646, and the hybrid ranker improved NDCG@5 from 0.506 (random order) to 0.568. Fairness re-ranking cut the Gini coefficient of exposure from 0.404 to 0.103, and on live data the daily batch cut the Gini of likes received from 0.306 to 0.195. The safety classifier reached a macro-F1 of 0.899 on a hand-written challenge set. Across 35 Indian states, one standard deviation more women with secondary education went with marriage 1.40 years later ($R^2 = 0.555$). The project shows that a matching platform can be designed around the reasons people delay marriage rather than around profile volume.
+
+\vspace{0.5cm}
+\textbf{Keywords:} reciprocal recommender systems, stable matching, explainable AI, SHAP, fairness of exposure, marriage delay, India, NFHS.
+
+
+% =====================================================================
+%  CHAPTERS (arabic page numbers)
+% =====================================================================
+\clearpage
+\pagenumbering{arabic}
+
+% =====================================================================
+\chapter{Introduction}
+\label{ch:intro}
+% =====================================================================
+
+\section{Background}
+
+Marriage in India has traditionally been early, near-universal and arranged by families. That pattern is changing. Between NFHS-3 (2005--06) and NFHS-5 (2019--21), the median age at first marriage rose from 17.4 to 18.9 years for women aged 25--49, and from 23.0 to 24.9 years for men \cite{nfhs5}. Over the same period the share of women with secondary or higher education rose from 44.7\% to 65.8\%.
+
+The change is sharpest among urban, educated young people, who are also the heaviest users of apps. Many of them still want a life partner, but on their own terms and timeline. The tools available to them were not designed for that:
+
+\begin{itemize}
+  \item \textbf{Matrimony websites} list thousands of profiles filtered by caste, religion, income and appearance. They say little about whether two people agree on careers, chores, money or family after marriage.
+  \item \textbf{Dating apps} reward fast swiping. They produce choice overload, ghosting and burnout, and are not built around long-term commitment.
+  \item \textbf{Neither} explains why a person was recommended, and most treat LGBTQ+ users as an afterthought or exclude them.
+\end{itemize}
+
+\section{What our survey found}
+
+We ran an anonymous Google Forms survey among students and young professionals, shared through college and personal networks. The full results are reported in Chapter~\ref{ch:results}. The headline finding is that \textbf{respondents were not afraid of marriage; they were delaying it}. Four reasons stood out (Table~\ref{tab:reasons}).
+
+\begin{table}[H]
+\centering
+\caption{The four reasons for delaying marriage reported in our survey}
+\label{tab:reasons}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.4cm} X}
+\toprule
+Reason & What respondents described \\
+\midrule
+Less options & Few people around them who fit their values and life plans; family and community circles feel narrow \\
+Introvertness & Difficulty starting conversations, discomfort with self-promotion, anxiety about first meetings \\
+Compatibility issue & Worry about choosing someone whose expectations of career, family, money and roles will clash after marriage \\
+Commitment fear & Hesitation to commit before feeling financially, emotionally or professionally ready \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+None of these reasons is a rejection of marriage. Each is a barrier that better information, better matching or more support could lower.
+
+\section{Motivation}
+
+If people are delaying because of barriers rather than unwillingness, a platform can help by removing the barriers instead of pushing people to marry. This idea shaped the project in three ways:
+
+\begin{enumerate}
+  \item \textbf{Every feature maps to a reason.} We did not add features because competitors have them. Chapter~\ref{ch:proposed} gives the mapping.
+  \item \textbf{Match on what predicts friction, not on status markers.} \ProjectShort{} asks users about their post-marriage expectations (the \emph{Life Blueprint}), conflict style and money habits. Caste and religion are optional and are never used by the ranking model unless a user sets them as a preference. Skin tone is never collected.
+  \item \textbf{Be honest with users and examiners.} Every match is explained, and this report states clearly which results come from simulated data.
+\end{enumerate}
+
+\section{Scope}
+
+The project delivers:
+\begin{itemize}
+  \item A working web application: a Next.js front end, a Supabase database with authentication, storage and realtime messaging, and a Python FastAPI machine-learning service.
+  \item A matching engine: hard filters, embedding-based candidate generation, a weighted compatibility score, a reciprocal like-prediction model, collaborative filtering, fairness re-ranking, and a daily batch of at most five matches.
+  \item Features for each of the four reasons, a trust and safety layer, Family Mode and Couple Mode.
+  \item A research module: survey analysis, persona clustering and a ``Marriage Observatory'' built on NFHS data.
+  \item Evaluation notebooks and automated tests.
+\end{itemize}
+
+Out of scope: payments, native mobile apps, government ID verification and scraping of websites.
+
+\section{Design principles}
+
+\begin{table}[H]
+\centering
+\caption{Design principles and how they appear in \ProjectShort}
+\label{tab:principles}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.6cm} X}
+\toprule
+Principle & How it shows in the platform \\
+\midrule
+Inclusive by default & All gender identities and orientations; ``Life partnership'' as an intent; no Bride/Groom toggle \\
+Staying single is valid & No pressure messages; a ``Just exploring'' timeline that never matches with users in a hurry \\
+Slow, intentional matching & At most five matches a day; no infinite swiping; a limit on open conversations \\
+Explainable AI & Every match shows its main drivers and the Blueprint agreements and clashes \\
+Fairness & Caste, religion and skin tone are never ranking features; exposure is spread so less-popular profiles are still seen \\
+Privacy and safety & Discreet mode, photo blur until mutual match, row-level security, chat moderation, selfie verification \\
+Free tools only & Every component runs on free tiers or open-source models \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+% =====================================================================
+\chapter{Literature Survey}
+\label{ch:lit}
+% =====================================================================
+
+The literature explains why marriage is delayed, and separately how to build fair, explainable matching systems. We found no work that connects the two. This chapter reviews six strands of work, compares existing platforms, and states the gap that \ProjectShort{} fills.
+
+\section{Marriage trends and reasons for delay in India}
+
+NFHS-5 \cite{nfhs5} reports a steady rise in age at first marriage and a fall in child marriage across almost every state. Desai and Andrist \cite{desai2010} showed that age at marriage in India depends strongly on women's education and on family ``gender scripts''. Allendorf and Pandian \cite{allendorf2016} found that purely arranged marriage is slowly giving way to joint and self-arranged decisions, with young people wanting more say in the choice of partner.
+
+These studies measure delay at population level. They do not ask young people directly what holds them back, and they do not propose or test interventions. Our survey and the Marriage Observatory (Chapter~\ref{ch:results}) address both gaps for our sample.
+
+\section{Online matching and choice overload}
+
+Rosenfeld, Thomas and Hausen \cite{rosenfeld2019} showed that meeting online has become the most common way couples meet in the United States, overtaking meeting through friends. Finkel et al.\ \cite{finkel2012} reviewed online dating and concluded that very large profile pools cause choice overload, and that matching algorithms rarely use the factors that predict lasting relationships.
+
+Iyengar and Lepper \cite{iyengar2000} showed experimentally that too many options reduce both satisfaction and the chance of choosing at all. This supports \ProjectShort's limit of five matches a day.
+
+\section{Reciprocal recommender systems}
+
+An ordinary recommender only needs the user to like the item. In matching people, both sides must agree. Pizzato et al.\ \cite{pizzato2010} introduced RECON, a reciprocal recommender for online dating that scores both directions and combines them. Xia et al.\ \cite{xia2015} compared ways of combining the two directions and found that reciprocal scores outperform one-sided ones.
+
+\ProjectShort{} follows this approach. It predicts $P(A \text{ likes } B)$ and $P(B \text{ likes } A)$ with one logistic-regression model and combines them with a harmonic mean, which stays low if either side is unlikely to be interested.
+
+\section{Stable matching and congestion}
+
+Gale and Shapley \cite{gale1962} proved that the deferred-acceptance algorithm always finds a stable matching: one with no pair of people who would both prefer each other to their assigned partners. Hitsch, Horta\c{c}su and Ariely \cite{hitsch2010} found that Gale--Shapley outcomes predict real online-dating matches well.
+
+A second problem is congestion. If everyone is shown their own top picks, a few popular profiles receive more likes than they can answer, while many others are never seen. Sekiya et al.\ \cite{sekiya2026} proposed exposure-constrained deferred acceptance (ECDA), which caps the expected number of likes each person receives. \ProjectShort's daily batch uses a simplified form of this method.
+
+\section{Explainability, fairness and text representations}
+
+Lundberg and Lee \cite{lundberg2017} introduced SHAP, which attributes a model's prediction to its input features using Shapley values from game theory. For a linear model the SHAP values have an exact closed form, which \ProjectShort{} uses to explain each match.
+
+Carbonell and Goldstein \cite{carbonell1998} proposed Maximal Marginal Relevance (MMR) to balance relevance against diversity. Singh and Joachims \cite{singh2018} formalised fairness of exposure in rankings. \ProjectShort{} uses MMR for diversity and an exposure penalty so that less-popular profiles are still shown.
+
+Reimers and Gurevych \cite{reimers2019} introduced Sentence-BERT, which produces sentence embeddings that can be compared by cosine similarity. \ProjectShort{} uses a small Sentence-BERT model, all-MiniLM-L6-v2 \cite{wang2020minilm}, to compare bios and to classify chat messages.
+
+\section{Relationship science behind the compatibility features}
+
+\begin{itemize}
+  \item \textbf{Conflict style.} Gottman \cite{gottman1993} followed couples over several years and found three stable styles (validating, volatile and conflict-avoiding) and two unstable, hostile ones. \ProjectShort{} scores conflict-style compatibility from scenario questions, and its tone coach uses Gottman's ``Four Horsemen'' \cite{gottman1999}.
+  \item \textbf{Personality similarity matters little.} Dyrenforth et al.\ \cite{dyrenforth2010} found that partner similarity in personality explained less than 0.5\% of relationship satisfaction. \ProjectShort{} therefore gives personality a small weight (0.06).
+  \item \textbf{Homogamy.} Kalmijn \cite{kalmijn1998} showed that people tend to marry partners with similar values and education. \ProjectShort{} matches on values and life plans, not on caste or religion.
+  \item \textbf{Building closeness.} Aron et al.\ \cite{aron1997} showed that 36 structured, gradually deeper questions build closeness between strangers. This supports the guided conversation stages for introverted users.
+  \item \textbf{Commitment.} Stanley and Markman \cite{stanley1992} separated commitment into personal dedication and constraint. This informs the Readiness Index, which treats readiness as something that grows rather than a fixed trait.
+\end{itemize}
+
+\section{Comparison of existing platforms}
+
+Table~\ref{tab:platforms} compares the general categories of platform available to young Indians, based on publicly visible features.
+
+\begin{table}[H]
+\centering
+\caption{Comparison of existing platforms with \ProjectShort}
+\label{tab:platforms}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.3cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Feature} & \textbf{Traditional matrimony sites} & \textbf{Swipe-based dating apps} & \textbf{\ProjectShort} \\
+\midrule
+Target & Marriage, often family-led & Casual to long-term & Marriage and life partnership, user-led \\
+Main filters & Caste, religion, income, height & Distance, age, photos & Life Blueprint, values, timeline, kids \\
+Two-sided scoring & Rare & Partial & Harmonic mean of both directions \\
+Explains matches & No & No & SHAP drivers and Blueprint view \\
+Limits choice overload & No & No & 5 matches a day; limit on open chats \\
+LGBTQ+ inclusion & Mostly no & Yes & Yes, with discreet mode and photo blur \\
+Dowry and scam detection & No & No & Yes \\
+Help for shy users & No & Prompts on some apps & Guided stages, AI prompts, tone coach, meetups \\
+Support for commitment fear & No & No & Readiness Index, Future Together simulator, Money Map \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Summary of key literature and its use in \ProjectShort}
+\label{tab:litsummary}
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.6cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{4.2cm}}
+\toprule
+\textbf{Work} & \textbf{Contribution} & \textbf{Use in \ProjectShort} \\
+\midrule
+IIPS \& ICF (2021) \cite{nfhs5} & NFHS-5 national and state indicators & Marriage Observatory data \\
+Desai \& Andrist (2010) \cite{desai2010} & Education and gender scripts drive age at marriage & Observatory hypotheses \\
+Finkel et al.\ (2012) \cite{finkel2012} & Choice overload; weak algorithms in online dating & 5-a-day limit; matching on life plans \\
+Pizzato et al.\ (2010) \cite{pizzato2010} & Reciprocal recommender (RECON) & Two-direction like model \\
+Gale \& Shapley (1962) \cite{gale1962} & Stable matching & Stability check of the batch \\
+Sekiya et al.\ (2026) \cite{sekiya2026} & Exposure-constrained deferred acceptance & Daily batch with like budgets \\
+Lundberg \& Lee (2017) \cite{lundberg2017} & SHAP explanations & ``What drove this match'' panel \\
+Singh \& Joachims (2018) \cite{singh2018} & Fairness of exposure & Exposure-fair re-ranking, Gini \\
+Gottman (1993) \cite{gottman1993} & Conflict styles predict stability & Conflict-style compatibility \\
+Aron et al.\ (1997) \cite{aron1997} & 36 questions build closeness & Guided conversation stages \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Research gap}
+
+\begin{enumerate}
+  \item Studies of marriage delay in India describe trends but do not test technology that could reduce the barriers.
+  \item Reciprocal recommenders and stable matching are well studied, but mostly on Western dating data and mostly in a two-sided, heterosexual setting.
+  \item Commercial platforms do not explain their recommendations and still rank on status markers such as caste and income.
+  \item We found no platform that designs each feature around the specific reasons young people give for delaying marriage.
+\end{enumerate}
+
+\ProjectShort{} addresses this gap by connecting a survey of reasons, national data, and a working platform whose features and algorithms each target one of those reasons.
+
+
+% =====================================================================
+\chapter{Problem Statement, Elaboration and Objectives}
+\label{ch:problem}
+% =====================================================================
+
+\section{Problem statement}
+
+\begin{center}
+\begin{minipage}{0.9\textwidth}
+\itshape
+Why do younger generations avoid commitments and marriage, and how can a technology platform reduce the barriers for those who do want a life partner?
+\end{minipage}
+\end{center}
+
+\section{Elaboration}
+
+Our survey showed that the problem is \textbf{delay, not rejection}. Respondents were not afraid of marriage itself; they were waiting because of four barriers. Each barrier becomes a concrete technical requirement.
+
+\subsection{Less options}
+Young people meet few potential partners who share their values and plans. Family and community networks are narrow, and existing sites filter by caste and religion, which shrinks the pool further. LGBTQ+ people are often excluded altogether.
+
+\textit{Requirement:} a larger, inclusive candidate pool, and ranking that finds good matches beyond the obvious ones, including people who have already shown interest.
+
+\subsection{Introvertness}
+Many respondents find it hard to start a conversation or present themselves. Swipe apps reward confident self-promotion and quick replies, which puts introverts at a disadvantage.
+
+\textit{Requirement:} low-pressure ways to begin: a small daily batch, conversation prompts drawn from shared interests, a gradual progression from light topics to deeper ones, help with writing a profile, and small group meetups.
+
+\subsection{Compatibility issue}
+People worry about discovering serious differences only after marriage: whether both partners will work, where they will live, how chores and money will be shared, how parents will be cared for, and how disagreements will be handled. Matrimony profiles do not capture these expectations.
+
+\textit{Requirement:} collect these expectations explicitly, score agreement between two people, predict mutual interest, and explain each match so that users can see agreements and clashes before investing time.
+
+\subsection{Commitment fear}
+People hesitate to commit before they feel ready financially, emotionally or professionally. Platforms that create urgency make this worse.
+
+\textit{Requirement:} respect each person's timeline, let people explore safely, help them rehearse a shared future, and measure readiness so that they can see it change.
+
+\subsection{Cross-cutting needs}
+Two needs apply to all four reasons. Users must feel \textbf{safe}: fake profiles, scams and dowry demands drive people away. And the system must be \textbf{fair}: it must not rank people by caste, religion or appearance, and it must not show the same few popular profiles to everyone.
+
+\section{Objectives}
+
+\begin{table}[H]
+\centering
+\caption{Project objectives and how each is measured}
+\label{tab:objectives}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{5.4cm}}
+\toprule
+\textbf{No.} & \textbf{Objective} & \textbf{Measure} \\
+\midrule
+O1 & Identify why young people delay marriage, using a survey and national data & Survey statistics (\S\ref{sec:survey}); NFHS regressions (\S\ref{sec:nfhs}) \\
+O2 & Build a reciprocal matching engine that scores both directions of interest & ROC-AUC of the like model; NDCG@5 against baselines (\S\ref{sec:matching}) \\
+O3 & Limit choice overload while spreading attention fairly & At most 5 matches a day; Gini of exposure and of likes (\S\ref{sec:fairness}) \\
+O4 & Explain every match & SHAP drivers and Blueprint comparison on every card (\S\ref{sec:xai}) \\
+O5 & Support introverted users & Guided stages, AI prompts, tone coach and meetups in the app \\
+O6 & Support users who fear commitment & Timeline matching, Readiness Index, Future Together simulator, Money Map \\
+O7 & Keep users safe & Macro-F1 of the chat safety classifier (\S\ref{sec:safety}) \\
+O8 & Stay inclusive and fair & All genders and orientations supported; caste, religion and skin tone not used in ranking \\
+O9 & Use only free tools & Every service runs on free tiers or open-source models \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Constraints}
+
+\begin{itemize}
+  \item \textbf{Data.} No real Indian matchmaking dataset is publicly available. The matching models are trained on simulated interactions generated from a hidden ``true'' compatibility plus noise. Results on simulated data show that the pipeline works; they do not prove real-world accuracy.
+  \item \textbf{Cost.} All services must run on free tiers (Vercel, Supabase, Hugging Face Spaces, and the Groq or Gemini free LLM tiers).
+  \item \textbf{Ethics.} Staying single is a valid outcome. The platform never pressures users to marry, and survey participation is anonymous and voluntary.
+\end{itemize}
+
+
+% =====================================================================
+\chapter{Proposed System}
+\label{ch:proposed}
+% =====================================================================
+
+\ProjectShort{} is a web platform in which every feature answers one of the four reasons for delay. This chapter describes the user journey and then the features, grouped by reason. Figure~\ref{fig:mapping} summarises the mapping.
+
+\section{User journey}
+
+\begin{enumerate}
+  \item \textbf{Sign up} with an email one-time password or Google. The date of birth is checked, and users must be 18 or older.
+  \item \textbf{Onboarding} in steps: identity (gender identity, pronouns, orientation, genders of interest), basics and photos, values and a short Big Five personality test, the Life Blueprint, money habits, conflict-style scenarios, interests and privacy settings. Progress is saved so a user can stop and resume, and onboarding is not shown again once complete.
+  \item \textbf{Today's matches:} up to five profiles a day, each with an explanation. The user likes or passes on each one.
+  \item \textbf{Likes:} a page lists people who have liked the user. The user can accept, which creates a mutual match, or decline, with an undo option.
+  \item \textbf{Chat} opens only after a mutual match. Messages appear instantly through realtime updates and are screened for dowry demands, scams and abuse.
+  \item \textbf{Going further:} the Future Together simulator, the Talk-to-parents helper, Couple Mode once both partners mark themselves as together, and community meetups.
+\end{enumerate}
+
+\section{Features for ``less options''}
+
+\begin{itemize}
+  \item \textbf{Inclusive pool.} All gender identities and orientations are supported, with ``Life partnership'' as an intent. Matching checks that each person's ``interested in'' setting includes the other, so nobody is filtered out by a binary design.
+  \item \textbf{Semantic candidate generation.} Bios, interests and values are turned into 384-dimension sentence embeddings. Candidates are retrieved by cosine similarity using pgvector, so people with similar outlooks are found even when they describe themselves in different words.
+  \item \textbf{Likes you.} People who have already liked the user are shown first, because observed interest is more reliable than predicted interest.
+  \item \textbf{Fair exposure.} The daily batch caps the attention each person receives, so less-popular profiles still appear in someone's batch.
+  \item \textbf{Community meetups.} Small group events (treks, book clubs, cooking) by city, recommended using KMeans clusters of interests.
+\end{itemize}
+
+\section{Features for ``introvertness''}
+
+\begin{itemize}
+  \item \textbf{Slow matching.} Five matches a day and a limit on open conversations; there is no endless feed to keep up with.
+  \item \textbf{Guided conversation stages.} Chats move from \emph{Light} to \emph{Values} to \emph{Future}. Each stage suggests prompts based on shared interests, and the Values stage includes the ``36 questions'' of Aron et al.\ \cite{aron1997}.
+  \item \textbf{Soft start-up coach.} Before sending a message, a user can check its tone. The coach flags Gottman's ``Four Horsemen'' (criticism, contempt, defensiveness and stonewalling) and suggests a gentler version.
+  \item \textbf{AI profile helper.} Suggests improvements to the bio from the user's own answers. The user edits the suggestion before saving; nothing is posted automatically.
+  \item \textbf{Polite closure.} One-tap respectful goodbye messages, so ending a conversation needs neither confrontation nor ghosting.
+  \item \textbf{Small meetups} with compatible attendees, for those who prefer to meet in person in a group.
+\end{itemize}
+
+\section{Features for ``compatibility issue''}
+
+\begin{itemize}
+  \item \textbf{Life Blueprint.} Seven questions on post-marriage expectations: career after marriage, living arrangement, sharing of chores, finances, relocation, surname change and care of parents. Match cards show agreements and clashes side by side.
+  \item \textbf{Compatibility score.} A weighted sum of Blueprint alignment, life goals, values, interests, bio similarity, financial habits, conflict style and personality (Table~\ref{tab:weights}).
+  \item \textbf{Reciprocal model.} Predicts how likely each person is to like the other, and combines the two probabilities with a harmonic mean.
+  \item \textbf{Explainable match cards.} Each card shows the main factors behind the match (exact SHAP values) with a plain-language summary.
+  \item \textbf{Conflict-style compatibility.} Scenario questions classify each user's style (collaborative, avoidant, volatile or validating), and pairs are scored using Gottman's findings.
+  \item \textbf{Future Together simulator.} After a mutual match, a language model uses both users' Blueprints, money answers and conflict styles to simulate a realistic month together: a budget, a festival with in-laws, a career move and a disagreement. It lists likely friction points, strengths and three questions to discuss, and is labelled ``a conversation starter, not a prediction''.
+\end{itemize}
+
+\section{Features for ``commitment fear''}
+
+\begin{itemize}
+  \item \textbf{Timeline matching.} Users choose 0--1 year, 1--3 years, 3--5 years or ``Just exploring''. Only overlapping timelines are matched, so a user who is exploring never meets someone in a hurry.
+  \item \textbf{Kids preference filter.} Users who do not want children are matched only with compatible users.
+  \item \textbf{Readiness Index.} A short check-in every 14 days scores readiness using only \emph{removable} barriers, such as money worries, family pressure or fear of the wrong partner. Career focus, independence and not wanting children are treated as priorities, not problems. Each check-in recommends specific features.
+  \item \textbf{Money Map.} A Monte Carlo simulation of a couple's finances (incomes, expenses, savings and wedding cost) that shows the range of likely outcomes, turning vague money fears into concrete numbers.
+  \item \textbf{Talk-to-parents helper.} Generates respectful talking points in English or Hindi for difficult conversations: a later timeline, an intercaste or interfaith match, not wanting children, or being LGBTQ+, the last with safety advice.
+  \item \textbf{Couple Mode.} Monthly check-ins on mood, communication and goals, with a trend chart and counselling resources.
+\end{itemize}
+
+\section{Cross-cutting features}
+
+\begin{itemize}
+  \item \textbf{Trust and safety:} chat screening for dowry demands (with information on the Dowry Prohibition Act, 1961), scams and abuse; NSFW photo screening; selfie verification; a fake-profile anomaly score; report and block; and an admin moderation queue.
+  \item \textbf{Privacy:} discreet mode, photo blur until mutual match, orientation hidden by default, and row-level security in the database.
+  \item \textbf{Family Mode:} a parent can suggest profiles, but only the user can like, accept or chat. Parents cannot see chats, and the user can revoke the link at any time.
+  \item \textbf{Research Lab and Marriage Observatory:} the anonymous survey and its analysis, persona clustering, and NFHS-based trends.
+\end{itemize}
+
+\section{Mapping of reasons to features}
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  font=\small,
+  reason/.style={draw, thick, rounded corners, fill=red!8, minimum width=3.2cm, minimum height=1.1cm, align=center},
+  feat/.style={draw, rounded corners, fill=blue!5, text width=7.4cm, minimum height=1.1cm, align=left, inner sep=4pt},
+  arr/.style={-{Stealth[length=2.5mm]}, thick}
+]
+\node[reason] (r1) at (0,0) {\textbf{Less options}};
+\node[reason] (r2) at (0,-1.8) {\textbf{Introvertness}};
+\node[reason] (r3) at (0,-3.6) {\textbf{Compatibility}\\\textbf{issue}};
+\node[reason] (r4) at (0,-5.4) {\textbf{Commitment fear}};
+\node[reason, fill=gray!12] (r5) at (0,-7.2) {\textbf{Safety}\\(all users)};
+
+\node[feat, right=1.3cm of r1] (f1) {Inclusive pool $\cdot$ semantic candidates $\cdot$ Likes you $\cdot$ fair exposure (ECDA) $\cdot$ meetups};
+\node[feat, right=1.3cm of r2] (f2) {5 a day $\cdot$ guided stages $\cdot$ AI prompts $\cdot$ tone coach $\cdot$ profile helper $\cdot$ polite closure};
+\node[feat, right=1.3cm of r3] (f3) {Life Blueprint $\cdot$ compatibility score $\cdot$ reciprocal model $\cdot$ SHAP cards $\cdot$ conflict style $\cdot$ Future Together};
+\node[feat, right=1.3cm of r4] (f4) {Timeline and kids filters $\cdot$ Readiness Index $\cdot$ Money Map $\cdot$ Talk-to-parents $\cdot$ Couple Mode};
+\node[feat, right=1.3cm of r5, fill=gray!6] (f5) {Dowry, scam and abuse detection $\cdot$ NSFW screening $\cdot$ selfie check $\cdot$ fraud score};
+
+\foreach \i in {1,...,5} { \draw[arr] (r\i) -- (f\i); }
+
+\node[above=0.25cm of r1, font=\small\bfseries] {Reason (survey)};
+\node[above=0.25cm of f1, font=\small\bfseries] {\ProjectShort{} features};
+\end{tikzpicture}}%
+\caption{Mapping of the survey's reasons for delay to \ProjectShort{} features}
+\label{fig:mapping}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Reasons for delay, the barrier each creates, and the methods used}
+\label{tab:reasonmap}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.5cm} >{\raggedright\arraybackslash}p{3.4cm} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Reason} & \textbf{Barrier it creates} & \textbf{Algorithms and methods} \\
+\midrule
+Less options & Small, narrow pool of suitable people & MiniLM embeddings with pgvector retrieval; exposure-constrained deferred acceptance; KMeans for meetups \\
+Introvertness & Hard to start or keep conversations & Stage-based prompt selection; Four Horsemen tone classifier; LLM rewriting \\
+Compatibility issue & Fear of hidden clashes after marriage & Weighted compatibility score; logistic regression; harmonic mean; exact SHAP; LLM simulation \\
+Commitment fear & Not feeling ready; outside pressure & Hard filters; weighted readiness index; Monte Carlo simulation; LLM talking points \\
+Safety & Scams, dowry demands, fake profiles & TF-IDF + MiniLM ensemble; NudeNet; DeepFace; IsolationForest \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+% =====================================================================
+\chapter{System Architecture and Implementation}
+\label{ch:arch}
+% =====================================================================
+
+\ProjectShort{} has three tiers: a Next.js web application, a Supabase back end (Postgres, authentication, storage and realtime), and a Python FastAPI machine-learning service. The browser never calls the ML service directly; the web application's server routes call it with a secret service key.
+
+\section{Architecture}
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  font=\small,
+  box/.style={draw, thick, rounded corners, align=center, minimum height=1cm, inner sep=5pt},
+  sub/.style={draw, rounded corners, fill=white, align=center, font=\footnotesize, minimum height=0.7cm, inner sep=3pt},
+  arr/.style={-{Stealth[length=2.4mm]}, thick},
+  lbl/.style={font=\footnotesize\itshape, fill=white, inner sep=1pt}
+]
+% User
+\node[box, fill=gray!10, minimum width=3cm] (user) at (0,0) {User's browser\\(mobile-first web)};
+
+% Web app
+\node[box, fill=blue!8, minimum width=12.5cm, minimum height=2.1cm] (web) at (0,-2.6) {};
+\node[anchor=north west, font=\small\bfseries] at (web.north west) {Next.js 14 web app (Vercel)};
+\node[sub] (pages) at (-4.3,-2.85) {Pages \& UI\\(React, Tailwind)};
+\node[sub] (api) at (-0.9,-2.85) {Server API routes\\(auth checks)};
+\node[sub] (rt) at (2.6,-2.85) {Realtime chat\\client};
+\node[sub] (mw) at (5.2,-2.85) {Middleware\\(sessions)};
+
+% Supabase
+\node[box, fill=green!8, minimum width=6.3cm, minimum height=2.6cm] (sb) at (-3.1,-6.0) {};
+\node[anchor=north west, font=\small\bfseries] at (sb.north west) {Supabase};
+\node[sub] (pg) at (-4.6,-6.1) {Postgres + pgvector\\RLS policies};
+\node[sub] (auth) at (-1.6,-5.75) {Auth (OTP,\\Google)};
+\node[sub] (st) at (-1.6,-6.65) {Storage\\(photos)};
+\node[sub] (rts) at (-4.6,-6.95) {Realtime};
+
+% ML service
+\node[box, fill=orange!10, minimum width=5.8cm, minimum height=2.6cm] (ml) at (3.35,-6.0) {};
+\node[anchor=north west, font=\small\bfseries] at (ml.north west) {FastAPI ML service (HF Spaces)};
+\node[sub, text width=2.4cm] (m1) at (1.9,-6.15) {Embeddings\\Scoring \& batch\\SHAP};
+\node[sub, text width=2.4cm] (m2) at (4.8,-6.15) {Moderation\\Verification\\Research stats};
+
+% LLM
+\node[box, fill=purple!8, minimum width=4.2cm] (llm) at (3.35,-8.6) {LLM provider\\(Groq / Gemini / Ollama)};
+
+% Arrows
+\draw[arr] (user) -- node[lbl, right] {HTTPS} (web.north);
+\draw[arr] ([xshift=-1cm]web.south) -- node[lbl, left] {SQL, RPC} ([xshift=2.1cm]sb.north);
+\draw[arr] ([xshift=2.2cm]web.south) -- node[lbl, right] {X-Service-Key} ([xshift=-0.8cm]ml.north);
+\draw[arr] (ml.west) -- (sb.east);
+\draw[arr] (ml.south) -- (llm.north);
+\end{tikzpicture}}%
+\caption{System architecture of \ProjectShort}
+\label{fig:arch}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{Web application} (Next.js 14, TypeScript, Tailwind CSS, shadcn/ui): pages, server-side API routes and the realtime chat client. Hosted on Vercel.
+  \item \textbf{Supabase}: Postgres with the pgvector extension stores profiles, answers, embeddings, likes, matches, messages and survey responses. Supabase Auth handles email one-time passwords and Google sign-in, Storage holds photos, and Realtime pushes new messages to the chat. Row-level security (RLS) restricts every table so users can read only what they are allowed to.
+  \item \textbf{ML service} (Python 3.11, FastAPI): embeddings, scoring, the daily batch, explanations, moderation, verification, fraud scoring, research statistics and the observatory. Every endpoint requires an \texttt{X-Service-Key} header. Hosted on Hugging Face Spaces in Docker.
+  \item \textbf{LLM provider}: a provider-agnostic wrapper calls the Groq or Gemini free tiers, or a local Ollama model, selected by the \texttt{LLM\_PROVIDER} setting, with automatic fallback. It writes explanation sentences, simulations, talking points and profile suggestions.
+\end{itemize}
+
+\section{Daily matching pipeline}
+
+\begin{figure}[H]
+\centering
+\resizebox{0.95\textwidth}{!}{%
+\begin{tikzpicture}[
+  font=\small,
+  step/.style={draw, thick, rounded corners, fill=blue!6, text width=3.6cm, align=center, minimum height=1.15cm},
+  note/.style={font=\footnotesize, text width=4.6cm, align=left},
+  arr/.style={-{Stealth[length=2.4mm]}, thick}
+]
+\node[step] (s1) at (0,0)     {\textbf{1. Hard filters} (SQL)};
+\node[step] (s2) at (0,-1.6)  {\textbf{2. Candidates}\\top-40 by embedding};
+\node[step] (s3) at (0,-3.2)  {\textbf{3. Compatibility} $C(a,b)$};
+\node[step] (s4) at (0,-4.8)  {\textbf{4. Reciprocal} $R(a,b)$};
+\node[step] (s5) at (0,-6.4)  {\textbf{5. Collaborative} filtering};
+\node[step] (s6) at (0,-8.0)  {\textbf{6. Hybrid relevance}};
+\node[step, fill=orange!12] (s7) at (0,-9.6) {\textbf{7. Daily batch} (ECDA)};
+\node[step, fill=green!10] (s8) at (0,-11.2) {\textbf{8. Explained cards}\\(max 5 per user)};
+
+\foreach \a/\b in {s1/s2,s2/s3,s3/s4,s4/s5,s5/s6,s6/s7,s7/s8} { \draw[arr] (\a) -- (\b); }
+
+\node[note, right=0.8cm of s1] {mutual gender interest, age, timeline, kids, blocks, discreet mode};
+\node[note, right=0.8cm of s2] {cosine similarity, pgvector, MiniLM 384-d};
+\node[note, right=0.8cm of s3] {8 weighted components, clash penalty};
+\node[note, right=0.8cm of s4] {harmonic mean of $P(a\to b)$, $P(b\to a)$; observed like $=1$};
+\node[note, right=0.8cm of s5] {TruncatedSVD on the like matrix};
+\node[note, right=0.8cm of s6] {$0.50\,C + 0.35\,R + 0.15\,CF$};
+\node[note, right=0.8cm of s7] {capacity 5 per viewer; budget 2.5 expected likes per receiver};
+\node[note, right=0.8cm of s8] {SHAP drivers, Blueprint view, LLM summary};
+\end{tikzpicture}}%
+\caption{Daily matching pipeline}
+\label{fig:pipeline}
+\end{figure}
+
+\begin{enumerate}
+  \item \textbf{Hard filters (SQL).} Each person's ``interested in'' setting must include the other's gender; age ranges must overlap; timelines and kids preferences must be compatible; blocked users and discreet-mode rules are respected; people already liked or passed are removed.
+  \item \textbf{Candidate generation.} The 40 nearest profiles by cosine similarity of 384-dimension MiniLM embeddings, using a pgvector index.
+  \item \textbf{Compatibility score} for each pair (Section~\ref{sec:compat}).
+  \item \textbf{Reciprocal score} from the like model in both directions (Section~\ref{sec:recip}). If a candidate has already liked the user, that direction is set to 1.
+  \item \textbf{Collaborative filtering} from past likes (TruncatedSVD on the like matrix), used only when the model knows both users.
+  \item \textbf{Hybrid relevance} $= 0.50\,C + 0.35\,R + 0.15\,CF$, renormalised over the signals that are available.
+  \item \textbf{Daily batch.} Exposure-constrained deferred acceptance (Section~\ref{sec:ecda}) assigns at most five profiles to each user.
+  \item \textbf{Explanation.} SHAP drivers and Blueprint agreements are attached to each card, and the LLM phrases a one-line summary.
+\end{enumerate}
+
+For a single user's on-demand list, MMR re-ranking ($\lambda = 0.75$) with an exposure penalty is used instead of step 7.
+
+\section{Compatibility score}
+\label{sec:compat}
+
+Each component $c_k(a,b)$ is a number between 0 and 1. The overall score is a weighted mean of the available components, multiplied by 0.85 for each serious clash on an important Blueprint question:
+\begin{equation}
+C(a,b) \;=\; 0.85^{\,h(a,b)} \cdot \frac{\sum_k w_k\, c_k(a,b)}{\sum_k w_k}
+\end{equation}
+where $w_k$ is the weight of component $k$ (Table~\ref{tab:weights}) and $h(a,b)$ is the number of \emph{hard clashes}: Blueprint questions of importance 0.8 or more on which the two answers have compatibility 0.2 or less. The sums run over the components available for that pair (for example, bio similarity is skipped if a user has no bio).
+
+\begin{table}[H]
+\centering
+\caption{Compatibility components and weights}
+\label{tab:weights}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.2cm} c >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Component} & \textbf{Weight} & \textbf{How it is computed} \\
+\midrule
+Life Blueprint & 0.24 & Importance-weighted mean of per-question compatibility (career 1.0, living arrangement 0.9, care of parents 0.9, chores 0.8, finances 0.7, relocation 0.6, surname 0.3) \\
+Life goals & 0.14 & Ordinal distance between timelines; kids (``want'' vs ``don't want'' scores 0); relationship intent \\
+Bio similarity & 0.14 & Cosine similarity of MiniLM bio embeddings \\
+Interests & 0.12 & IDF-weighted overlap, so a rare shared interest counts more than a common one \\
+Values & 0.10 & Overlap of chosen life values \\
+Financial habits & 0.10 & Saver/spender, comfort with debt, wedding budget \\
+Conflict style & 0.10 & Score for each pair of styles, based on Gottman's five-type study \cite{gottman1993} \\
+Personality & 0.06 & Weighted Big Five similarity; kept small because similarity predicts little \cite{dyrenforth2010} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Reciprocal like model}
+\label{sec:recip}
+
+A logistic-regression classifier estimates $P(a \to b)$, the probability that $a$ likes $b$, from eleven pairwise features. The same model, with the roles swapped, gives $P(b \to a)$. The two are combined with a harmonic mean, which is low whenever either side is unlikely to be interested:
+\begin{equation}
+R(a,b) \;=\; \frac{2\,P(a \to b)\,P(b \to a)}{P(a \to b) + P(b \to a)}
+\end{equation}
+
+\begin{table}[H]
+\centering
+\caption{Reciprocal model: features and training configuration}
+\label{tab:recipconfig}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.2cm} X}
+\toprule
+Item & Value \\
+\midrule
+Features (11) & Blueprint, values, personality, interests, financial, conflict, bio similarity, life goals, age gap (capped at 15 years), same city, popularity of the target \\
+Model & scikit-learn \texttt{LogisticRegression}, \texttt{max\_iter = 1000}, \texttt{class\_weight = "balanced"} \\
+Training data & 118,640 simulated interactions (34,720 likes and 83,920 passes) among 3,000 synthetic users \\
+Split & 80\% train, 20\% test, stratified, \texttt{random\_state = 42} \\
+Test ROC-AUC & 0.646 \\
+Explanation & Exact linear SHAP values, using the training-set feature means \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Caste, religion and appearance are not features. A ``number of hard clashes'' feature was tried and removed because it learned a \emph{positive} coefficient, an artefact of the synthetic data; clashes are penalised in the compatibility score instead, where the direction is fixed.
+
+\subsection*{Explaining a match with SHAP}
+
+For a linear model $f(x) = \beta_0 + \beta^\top x$ with independent features, the SHAP value of feature $i$ has an exact form \cite{lundberg2017}:
+\begin{equation}
+\phi_i \;=\; \beta_i \left( x_i - \mathbb{E}[x_i] \right), \qquad \sum_i \phi_i = f(x) - \mathbb{E}[f(x)]
+\end{equation}
+so every unit of the pair's log-odds is attributed to a feature. Our implementation gives the same values as the \texttt{shap} library's \texttt{LinearExplainer} (checked by an automated test). The match card shows the four largest contributions across both directions, in plain words such as ``you agree on careers after marriage''.
+
+\section{Daily batch: exposure-constrained deferred acceptance}
+\label{sec:ecda}
+
+\begin{algorithm}[H]
+\caption{Daily batch (simplified from Sekiya et al.\ \cite{sekiya2026})}
+\label{alg:ecda}
+\begin{algorithmic}[1]
+\Require directed candidate pairs $(u,v)$ with $P(u\to v)$ and $P(v\to u)$; capacity $K=5$; receiver budget $B=2.5$
+\Ensure $\mathit{batch}[u]$, a list of at most $K$ profiles for every user $u$
+\ForAll{pairs $(u,v)$}
+  \State $\delta(u,v) \gets P(u\to v)\cdot P(v\to u)$ \Comment{probability of a mutual match}
+\EndFor
+\State sort all pairs by $\delta$ in descending order
+\ForAll{$(u,v)$ in sorted order}
+  \If{$|\mathit{batch}[u]| < K$ \textbf{and} $\mathit{load}[v] + P(u\to v) \le B$}
+    \State append $v$ to $\mathit{batch}[u]$
+    \State $\mathit{load}[v] \gets \mathit{load}[v] + P(u\to v)$ \Comment{expected likes $v$ will receive}
+  \EndIf
+\EndFor
+\State \textbf{fill pass:} repeat the loop with budget $2B$ for users who still have empty slots
+\State \Return $\mathit{batch}$
+\end{algorithmic}
+\end{algorithm}
+
+Because pairs are \emph{directed}, the method does not need a ``men versus women'' split, so it works for LGBTQ+ users. Classic Gale--Shapley assumes two sides; we use it in the evaluation notebook as a stability check, where \texttt{is\_stable()} confirms that there are no blocking pairs.
+
+\section{Trust and safety models}
+
+\begin{figure}[H]
+\centering
+\resizebox{0.95\textwidth}{!}{%
+\begin{tikzpicture}[
+  font=\small,
+  box/.style={draw, thick, rounded corners, fill=blue!6, align=center, minimum height=1cm, text width=2.5cm},
+  dec/.style={draw, thick, diamond, aspect=2, fill=yellow!15, align=center, inner sep=1pt, font=\footnotesize},
+  arr/.style={-{Stealth[length=2.4mm]}, thick}
+]
+\node[box] (msg) at (0,0) {Message sent};
+\node[box, text width=5.6cm] (score) at (0,-1.6) {Score: rules (high precision) + TF-IDF/MiniLM ensemble + Detoxify};
+\node[dec] (guard) at (0,-3.5) {Message rejects\\dowry?};
+\node[dec] (flag) at (0,-5.7) {Rule hit or\\$p \ge 0.6$?};
+\node[box, fill=green!10] (ok) at (6.6,-3.5) {Delivered normally};
+\node[box, fill=red!10, text width=5cm] (warn) at (0,-7.9) {Delivered with a private warning to the recipient, report button and legal information card};
+\node[box, fill=orange!10] (queue) at (6.6,-7.9) {Admin moderation queue};
+
+\draw[arr] (msg) -- (score);
+\draw[arr] (score) -- (guard);
+\draw[arr] (guard) -- node[above, font=\footnotesize] {yes (anti-dowry guard)} (ok);
+\draw[arr] (guard) -- node[right, font=\footnotesize] {no} (flag);
+\draw[arr] (flag.east) -| node[pos=0.25, above, font=\footnotesize] {no} (ok.south);
+\draw[arr] (flag) -- node[right, font=\footnotesize] {yes} (warn);
+\draw[arr] (warn) -- node[above, font=\footnotesize] {if severe} (queue);
+\end{tikzpicture}}%
+\caption{Chat message moderation flow}
+\label{fig:moderation}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{Chat text.} A soft-voting ensemble of TF-IDF + logistic regression and MiniLM embeddings + logistic regression classifies each message as \emph{safe}, \emph{dowry demand}, \emph{scam} or \emph{toxic}. Rules add a high-precision check, and an ``anti-dowry guard'' stops messages that \emph{reject} dowry (``we don't want any dowry'') from being flagged. A message is flagged when the model's probability is at least 0.6.
+  \item \textbf{Images.} NudeNet screens photos for nudity; DeepFace compares a live selfie with profile photos for the verified badge.
+  \item \textbf{Fake profiles.} An IsolationForest scores profiles on completeness and behaviour, for example liking everyone and never replying.
+\end{itemize}
+
+\section{Data model and security}
+
+\begin{itemize}
+  \item Nineteen SQL migrations define the schema: profiles, identity and preferences, questionnaire answers, Blueprints, embeddings, interactions, matches, conversations, messages, reports, verifications, family links, events, RSVPs, couple check-ins, the moderation queue, survey responses, readiness check-ins, feature-usage events and study sessions.
+  \item Every table has row-level security. Sensitive operations (liking, accepting, logging feature use) run through \texttt{SECURITY DEFINER} database functions that check the caller's identity.
+  \item Chat is possible only between mutually matched users.
+  \item Survey responses are anonymous: no name, email, phone number or IP address is stored, and responses are not linked to accounts. A database trigger keeps synthetic rows out of real results.
+  \item Secrets are kept in environment files that are never committed to the repository.
+\end{itemize}
+
+\section{Technology stack}
+
+\begin{table}[H]
+\centering
+\caption{Technology stack (all free or open source)}
+\label{tab:stack}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.2cm} X}
+\toprule
+Layer & Technology \\
+\midrule
+Front end & Next.js 14 (App Router), TypeScript, Tailwind CSS, shadcn/ui, Recharts \\
+Back end & Supabase: Postgres + pgvector, Auth, Storage, Realtime, row-level security \\
+ML service & Python 3.11, FastAPI, scikit-learn, statsmodels, SciPy, NumPy \\
+Embeddings & sentence-transformers \texttt{all-MiniLM-L6-v2} (384 dimensions) \\
+Explainability & Exact linear SHAP, validated against the \texttt{shap} library \\
+Safety & Detoxify, NudeNet, DeepFace, IsolationForest \\
+Language model & Groq or Gemini free tiers; Ollama for local models \\
+Hosting & Vercel, Hugging Face Spaces, Supabase free tier \\
+Testing & pytest (ML service), TypeScript type checks and ESLint (web), end-to-end scripts \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+% =====================================================================
+\chapter{Results and Analysis}
+\label{ch:results}
+% =====================================================================
+
+This chapter reports four kinds of result: what young people told us (our survey), what national data show (NFHS), how well the algorithms work (on simulated and live data), and how the software was tested. Results based on simulated data are labelled as such; they show that the pipeline works, not how it would perform with thousands of real users.
+
+% ---------------------------------------------------------------------
+\section{Survey: why young people delay marriage}
+\label{sec:survey}
+% ---------------------------------------------------------------------
+
+\subsection{Method}
+
+\begin{itemize}
+  \item \textbf{Instrument:} an anonymous Google Forms questionnaire with 16 questions on attitudes to marriage and commitment, reasons for hesitation, social behaviour, partner preferences and basic demographics (age group, gender, location, relationship status). The questions are listed in Appendix~\ref{app:survey}.
+  \item \textbf{Participants:} adults aged 18 and over, recruited through college WhatsApp groups, class groups, friends and family, and asked to share the form further (snowball sampling).
+  \item \textbf{Period:} December 2026.
+  \item \textbf{Responses:} 146 received, all valid (every row contained complete answers).
+  \item \textbf{Privacy:} no names, email addresses or phone numbers were collected; results are reported only as group statistics.
+\end{itemize}
+
+\begin{table}[H]
+\caption{Survey sample profile ($n = 146$)}
+\label{tab:sample}
+\small
+\renewcommand{\arraystretch}{1.25}
+\centering
+\begin{minipage}[t]{0.47\textwidth}
+\centering
+\begin{tabular}{@{}l l r r@{}}
+\toprule
+\textbf{Category} & \textbf{Group} & \textbf{n} & \textbf{\%} \\
+\midrule
+\multirow{4}{*}{Age group}
+  & 18--21 & 22 & 15.1 \\
+  & 22--25 & 49 & 33.6 \\
+  & 26--30 & 53 & 36.3 \\
+  & 31--35 & 22 & 15.1 \\
+\midrule
+\multirow{3}{*}{Gender}
+  & Male & 67 & 45.9 \\
+  & Female & 63 & 43.2 \\
+  & Prefer not to say & 16 & 11.0 \\
+\bottomrule
+\end{tabular}
+\end{minipage}%
+\hfill
+\begin{minipage}[t]{0.47\textwidth}
+\centering
+\begin{tabular}{@{}l l r r@{}}
+\toprule
+\textbf{Category} & \textbf{Group} & \textbf{n} & \textbf{\%} \\
+\midrule
+\multirow{3}{*}{Location}
+  & Small city / town & 77 & 52.7 \\
+  & Metro city & 41 & 28.1 \\
+  & Village & 28 & 19.2 \\
+\midrule
+\multirow{4}{*}{\makecell[l]{Relationship\\status}}
+  & Single & 78 & 53.4 \\
+  & In a relationship & 42 & 28.8 \\
+  & Engaged & 20 & 13.7 \\
+  & Married & 6 & 4.1 \\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{table}
+
+\subsection{Central finding: delay, not rejection}
+
+The central finding is that \textbf{most respondents were not afraid of marriage but were delaying it}. When asked how they currently feel about marriage, 52.7\% said they want it only if they find the right match, and 16.4\% said they want it but later---together, 69.1\% are open to marriage on their own terms. A further 19.9\% were unsure, and only 11.0\% said they do not want it at all (Figure~\ref{fig:q1feel}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  xbar, bar width=14pt,
+  width=0.78\textwidth, height=6cm,
+  xmin=0, xmax=60,
+  xlabel={Respondents (\%)},
+  ytick=data,
+  yticklabels={
+    {I don't want it},
+    {I want it, but later},
+    {I am unsure},
+    {Only if right match}},
+  yticklabel style={font=\small, text width=3.8cm, align=right},
+  xmajorgrids, grid style={gray!25},
+  nodes near coords={\pgfmathprintnumber\pgfplotspointmeta\%},
+  every node near coord/.append style={font=\footnotesize},
+  enlarge y limits=0.2, axis lines*=left
+]
+\addplot[fill=blue!50, draw=blue!60!black] coordinates {(52.7,4) (19.9,3) (16.4,2) (11.0,1)};
+\end{axis}
+\end{tikzpicture}
+\caption{``How do you currently feel about marriage?'' ($n = 146$)}
+\label{fig:q1feel}
+\end{figure}
+
+When asked at what age they expect to be ready, 47.3\% said 29--32, 26.7\% said 25--28, and 26.0\% said after 32 or never (Figure~\ref{fig:q2age}). The preference for the late twenties to early thirties confirms that the delay is deliberate.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar, bar width=22pt,
+  width=0.75\textwidth, height=6cm,
+  ymin=0, ymax=55,
+  ylabel={Respondents (\%)},
+  symbolic x coords={25--28,29--32,{After 32 / never}},
+  xtick=data, xticklabel style={font=\small},
+  ymajorgrids, grid style={gray!25},
+  nodes near coords={\pgfmathprintnumber\pgfplotspointmeta\%},
+  every node near coord/.append style={font=\footnotesize},
+  enlarge x limits=0.25, axis lines*=left
+]
+\addplot[fill=orange!55, draw=orange!70!black] coordinates {(25--28,26.7) (29--32,47.3) ({After 32 / never},26.0)};
+\end{axis}
+\end{tikzpicture}
+\caption{``At what age do you think you will be ready to marry?'' ($n = 146$)}
+\label{fig:q2age}
+\end{figure}
+
+\subsection{Main reasons for delay}
+
+The single question ``What is the main reason you are not married or committed yet?'' directly identified the barriers. The largest group (47.9\%) said they have not found someone compatible, and 27.4\% said they have not met or dated enough people. Career and financial priorities accounted for 12.3\%, and fear of losing freedom or making the wrong choice for another 12.3\% (Figure~\ref{fig:q3reason}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  xbar, bar width=14pt,
+  width=0.72\textwidth, height=6.5cm,
+  xmin=0, xmax=55,
+  xlabel={Respondents (\%)},
+  ytick=data,
+  yticklabels={
+    {Fear of wrong choice / freedom},
+    {Career and finances first},
+    {Haven't met enough people},
+    {Haven't found compatible}},
+  yticklabel style={font=\small, text width=4.2cm, align=right},
+  xmajorgrids, grid style={gray!25},
+  nodes near coords={\pgfmathprintnumber\pgfplotspointmeta\%},
+  every node near coord/.append style={font=\footnotesize},
+  enlarge y limits=0.2, axis lines*=left
+]
+\addplot[fill=red!45, draw=red!60!black] coordinates {(47.9,4) (27.4,3) (12.3,2) (12.3,1)};
+\end{axis}
+\end{tikzpicture}
+\caption{``What is the main reason you are not married or committed yet?'' ($n = 146$)}
+\label{fig:q3reason}
+\end{figure}
+
+\subsection{Introversion dominates social behaviour}
+
+Over half the respondents (50.7\%) described themselves as introverted and finding it hard to approach people; another 27.4\% said they are friendly but prefer a small circle, and 19.2\% said they mostly socialise online. Only 2.7\% (four respondents) described themselves as outgoing (Figure~\ref{fig:q4social}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  xbar, bar width=14pt,
+  width=0.78\textwidth, height=6cm,
+  xmin=0, xmax=58,
+  xlabel={Respondents (\%)},
+  ytick=data,
+  yticklabels={
+    {Outgoing},
+    {Mostly online},
+    {Friendly, small circle},
+    {Introverted}},
+  yticklabel style={font=\small, text width=3.6cm, align=right},
+  xmajorgrids, grid style={gray!25},
+  nodes near coords={\pgfmathprintnumber\pgfplotspointmeta\%},
+  every node near coord/.append style={font=\footnotesize},
+  enlarge y limits=0.25, axis lines*=left
+]
+\addplot[fill=teal!50, draw=teal!70!black] coordinates {(50.7,4) (27.4,3) (19.2,2) (2.7,1)};
+\end{axis}
+\end{tikzpicture}
+\caption{``Which statement best describes you socially?'' ($n = 146$). 97.3\% show some form of social reserve.}
+\label{fig:q4social}
+\end{figure}
+
+This was reinforced by their social habits: 40.4\% meet almost no one outside family and work in a typical month, and another 44.5\% meet only 1--4 people. Together, 84.9\% meet fewer than five new people a month.
+
+\subsection{Partner options feel limited}
+
+When asked how they would describe their options for finding a partner, 43.8\% said ``very few options in my circle or location'' and 32.2\% said ``some options, but few who match my values''---a combined 76.0\% who feel their pool is too small or too shallow (Figure~\ref{fig:q6options}). This directly supports the ``less options'' reason.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  xbar, bar width=14pt,
+  width=0.78\textwidth, height=6cm,
+  xmin=0, xmax=50,
+  xlabel={Respondents (\%)},
+  ytick=data,
+  yticklabels={
+    {Plenty of options},
+    {Too many online options},
+    {Some, few match values},
+    {Very few options}},
+  yticklabel style={font=\small, text width=3.8cm, align=right},
+  xmajorgrids, grid style={gray!25},
+  nodes near coords={\pgfmathprintnumber\pgfplotspointmeta\%},
+  every node near coord/.append style={font=\footnotesize},
+  enlarge y limits=0.25, axis lines*=left
+]
+\addplot[fill=violet!45, draw=violet!60!black] coordinates {(43.8,4) (32.2,3) (19.9,2) (4.1,1)};
+\end{axis}
+\end{tikzpicture}
+\caption{``How would you describe your options for finding a partner?'' ($n = 146$)}
+\label{fig:q6options}
+\end{figure}
+
+\subsection{Compatibility and commitment worries}
+
+When asked what worries them most about committing to one person, 40.4\% said choosing the wrong person or divorce, 21.9\% said taking on financial and family responsibilities, and 21.2\% said losing personal freedom or independence. Only 16.4\% said they are not worried (Figure~\ref{fig:q8worries}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  xbar, bar width=14pt,
+  width=0.72\textwidth, height=6.5cm,
+  xmin=0, xmax=48,
+  xlabel={Respondents (\%)},
+  ytick=data,
+  yticklabels={
+    {Not worried, just not ready},
+    {Losing freedom / independence},
+    {Financial / family responsibilities},
+    {Wrong person / divorce}},
+  yticklabel style={font=\small, text width=4.2cm, align=right},
+  xmajorgrids, grid style={gray!25},
+  nodes near coords={\pgfmathprintnumber\pgfplotspointmeta\%},
+  every node near coord/.append style={font=\footnotesize},
+  enlarge y limits=0.2, axis lines*=left
+]
+\addplot[fill=orange!50, draw=orange!70!black] coordinates {(40.4,4) (21.9,3) (21.2,2) (16.4,1)};
+\end{axis}
+\end{tikzpicture}
+\caption{``What worries you most about committing to one person?'' ($n = 146$)}
+\label{fig:q8worries}
+\end{figure}
+
+What respondents want most in a partner further supports the compatibility concern: 36.3\% prioritised emotional understanding and communication, and 29.5\% prioritised similar values and life goals. Only 18.5\% named financial stability and career, and 15.8\% named family background or community match.
+
+\subsection{Response if the right person came along}
+
+Asked what they would do if the right person came along today, 42.5\% said they would take a long time to test compatibility first, and 28.8\% said they would commit but delay marriage for a few years. Only 9.6\% said they would commit and marry soon. A further 19.2\% said they would hesitate or back away because commitment feels scary (Figure~\ref{fig:q15right}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  xbar, bar width=14pt,
+  width=0.78\textwidth, height=6.5cm,
+  xmin=0, xmax=50,
+  xlabel={Respondents (\%)},
+  ytick=data,
+  yticklabels={
+    {Commit and marry soon},
+    {Hesitate / back away},
+    {Commit, delay marriage},
+    {Test compatibility first}},
+  yticklabel style={font=\small, text width=3.8cm, align=right},
+  xmajorgrids, grid style={gray!25},
+  nodes near coords={\pgfmathprintnumber\pgfplotspointmeta\%},
+  every node near coord/.append style={font=\footnotesize},
+  enlarge y limits=0.2, axis lines*=left
+]
+\addplot[fill=green!45!black!30, draw=green!50!black] coordinates {(42.5,4) (28.8,3) (19.2,2) (9.6,1)};
+\end{axis}
+\end{tikzpicture}
+\caption{``If the right person came along today, what would you do?'' ($n = 146$)}
+\label{fig:q15right}
+\end{figure}
+
+\subsection{Financial concerns and family pressure}
+
+Financial stability is a significant factor: 32.9\% said the cost of living and wedding expenses make marriage feel out of reach, and 23.3\% said it is the biggest factor. Only 13.7\% said finances matter very little.
+
+Family pressure is moderate but widespread: 46.6\% described it as ``some, but manageable'', while 19.2\% said family pressure pushes them \emph{away} from marriage. Only 19.9\% felt no pressure at all.
+
+Social media and dating apps were seen negatively by a majority: 29.5\% said they make relationships feel temporary or replaceable, and 24.0\% said they raise expectations unrealistically. Only 26.7\% said apps help them meet people they otherwise would not.
+
+\subsection{Mapping to the four reasons}
+
+Table~\ref{tab:surveyreasons} maps the survey data to the four reasons that drive \ProjectShort's design.
+
+\begin{table}[H]
+\centering
+\caption{Summary: how the survey data support each of the four reasons}
+\label{tab:surveyreasons}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash\bfseries}p{2.8cm} c >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Reason} & \textbf{Key \%} & \textbf{Supporting evidence from the survey} \\
+\midrule
+Less options & 76.0\% & 76\% feel their partner options are too few or too narrow (Q6); 27.4\% say they have not met enough people (Q3) \\
+Introvertness & 50.7\% & 50.7\% self-identify as introverted (Q4); 97.3\% are not outgoing; 84.9\% meet fewer than 5 people a month (Q5) \\
+Compatibility issue & 47.9\% & 47.9\% have not found someone compatible (Q3); 40.4\% fear choosing the wrong person (Q8); 42.5\% would test compatibility at length (Q15) \\
+Commitment fear & 24.6\% & 12.3\% fear losing freedom or making the wrong choice (Q3); 12.3\% want to settle career and finances first (Q3); 19.2\% would hesitate or back away (Q15) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Interpretation.} The four reasons overlap: someone introverted is likely to have fewer options and more difficulty testing compatibility. The data confirm that the dominant pattern is conditional willingness (``I want marriage, but only the right one, and I'm not in a rush'') combined with limited access to compatible people and anxiety about making the wrong choice. Each of the four reasons is addressed by specific platform features (Figure~\ref{fig:mapping}).
+
+\subsection{In-app survey and analysis pipeline}
+
+To support larger follow-up studies, \ProjectShort{} includes its own anonymous survey (version 2.0) with 20 Likert items across 11 dimensions, an attention-check item, an intention item (``I would like to be married within the next 3 years'') and demographics. Its analysis is automatic: Cronbach's $\alpha$ \cite{cronbach1951} for reliability, KMO and Bartlett tests with exploratory factor analysis for structure, Mann--Whitney U and Kruskal--Wallis tests with Holm correction for group differences, and logistic regression of intention on the barrier scores (odds ratios with 95\% confidence intervals). Responses are excluded if they fail the attention check, are completed in under 45 seconds, or give the same answer to every item. The pipeline was validated on 400 synthetic responses, which are flagged and never mixed with real data.
+
+% ---------------------------------------------------------------------
+\section{National data: the Marriage Observatory}
+\label{sec:nfhs}
+% ---------------------------------------------------------------------
+
+The Marriage Observatory uses official NFHS-3, NFHS-4 and NFHS-5 indicators from the DHS Program \cite{nfhs5,dhs}. Median age at first marriage is for women and men aged 25--49; ``married by 18'' is for women aged 20--24.
+
+\begin{table}[H]
+\centering
+\caption{National trend across three NFHS rounds}
+\label{tab:nfhsnational}
+\small
+\renewcommand{\arraystretch}{1.25}
+
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}} l c c @{}}
+\toprule
+\textbf{Indicator} & \textbf{NFHS-3 (2005--06)} & \textbf{NFHS-4 (2015--16)} \\
+\midrule
+Median age at first marriage, women (years) & 17.4 & 19.0 \\
+Median age at first marriage, men (years) & 23.0 & 24.5 \\
+Women 20--24 married by 18 (\%) & 44.5 & 25.3 \\
+Women with secondary or higher education (\%) & 44.7 & 60.1 \\
+Total fertility rate & 2.7 & 2.2 \\
+\bottomrule
+\end{tabular*}
+
+\vspace{10pt}
+
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}} l c @{}}
+\toprule
+\textbf{Indicator} & \textbf{NFHS-5 (2019--21)} \\
+\midrule
+Median age at first marriage, women (years) & 18.9 \\
+Median age at first marriage, men (years) & 24.9 \\
+Women 20--24 married by 18 (\%) & 22.3 \\
+Women with secondary or higher education (\%) & 65.8 \\
+Total fertility rate & 2.0 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.95\textwidth, height=7.5cm,
+  xmin=-0.3, xmax=2.3,
+  ymin=15, ymax=27,
+  xtick={0,1,2},
+  xticklabels={{NFHS-3\\(2005--06)},{NFHS-4\\(2015--16)},{NFHS-5\\(2019--21)}},
+  xticklabel style={align=center, font=\small},
+  ylabel={Median age at first marriage (years)},
+  ymajorgrids, grid style={gray!25},
+  legend style={at={(0.02,0.98)}, anchor=north west, font=\small, draw=none},
+  nodes near coords, every node near coord/.append style={font=\footnotesize, yshift=2pt},
+  axis lines*=left
+]
+\addplot[thick, mark=*, color=red!70!black] coordinates {(0,17.4) (1,19.0) (2,18.9)};
+\addlegendentry{Women (25--49)}
+\addplot[thick, mark=square*, color=blue!70!black] coordinates {(0,23.0) (1,24.5) (2,24.9)};
+\addlegendentry{Men (25--49)}
+\end{axis}
+\end{tikzpicture}
+\caption{Median age at first marriage in India, NFHS-3 to NFHS-5}
+\label{fig:nfhstrend}
+\end{figure}
+
+\subsection{Education and age at marriage across states}
+
+Across 35 states and union territories in NFHS-5, states with more educated women marry later (Figure~\ref{fig:nfhsscatter}). In a regression of median marriage age on women's secondary education and bank-account ownership (both standardised), one standard deviation more education goes with marriage \textbf{1.40 years later} (95\% CI 1.02 to 1.79, $p < 0.001$, $R^2 = 0.555$). Bank-account ownership adds nothing once education is included ($-0.06$ years, $p = 0.82$). Spearman's rank correlation between education and marriage age is 0.81.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.95\textwidth, height=8.5cm,
+  xmin=48, xmax=100, ymin=17, ymax=24.5,
+  xlabel={Women with secondary or higher education (\%)},
+  ylabel={Median age at first marriage, women (years)},
+  grid=major, grid style={gray!20},
+  axis lines*=left,
+  every axis label/.append style={font=\small}
+]
+\addplot[only marks, mark=*, mark size=2pt, color=blue!60!black, fill opacity=0.7] coordinates {
+(51.0,17.5) (64.6,17.6) (60.1,17.7) (58.5,17.8) (58.1,18.0) (60.3,18.1) (55.6,18.6) (65.0,18.7)
+(60.3,18.8) (70.3,18.9) (66.9,19.0) (72.8,19.3) (71.3,19.3) (78.2,19.3) (71.9,19.5) (64.2,19.6)
+(67.7,19.7) (67.0,19.7) (78.4,20.4) (66.1,20.5) (78.6,20.5) (82.7,20.9) (83.3,21.1) (69.1,21.1)
+(78.4,21.3) (74.7,21.3) (96.1,21.5) (86.2,21.6) (78.0,21.7) (92.1,22.5) (84.7,23.4) (82.4,23.5)
+(74.3,23.6) (73.1,23.8) (80.2,23.9)};
+\addplot[thick, dashed, color=red!70!black, domain=50:97] {10.54 + 0.1352*x};
+\node[font=\footnotesize, anchor=west] at (axis cs:51.0,17.5) {\ Bihar};
+\node[font=\footnotesize, anchor=north] at (axis cs:96.1,21.5) {Kerala};
+\node[font=\footnotesize, anchor=west] at (axis cs:80.2,23.9) {\ Nagaland};
+\node[font=\footnotesize, anchor=north west] at (axis cs:78.2,19.3) {Maharashtra};
+\node[font=\footnotesize, anchor=south east] at (axis cs:73.1,23.8) {Ladakh};
+\end{axis}
+\end{tikzpicture}
+\caption{Women's education and median age at first marriage, 35 states and union territories (NFHS-5). Dashed line: least-squares fit.}
+\label{fig:nfhsscatter}
+\end{figure}
+
+States above the line marry later than education alone predicts; states below it marry earlier. Ladakh (+3.5 years), Jammu \& Kashmir (+3.1) and Nagaland (+2.4) marry later than predicted. Kerala ($-2.0$), Maharashtra ($-1.9$) and West Bengal ($-1.7$) marry earlier: Kerala has the most educated women in India but a median marriage age of 21.5 years.
+
+\begin{table}[H]
+\centering
+\caption{NFHS regression results: education and median age at first marriage (women)}
+\label{tab:nfhsreg}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X c c c c}
+\toprule
+\textbf{Design} & \textbf{n} & \textbf{Effect of education} & \textbf{95\% CI} & \textbf{p} \\
+\midrule
+Cross-section, NFHS-5 (per 1 SD) & 35 states & +1.40 years & 1.02 to 1.79 & $<0.001$ \\
+First difference, NFHS-4 $\to$ 5 (per +1 pp) & 32 states & +0.059 years & $-0.005$ to 0.123 & 0.073 \\
+Two-way fixed effects, 3 rounds (per +1 pp) & 92 obs., 33 states & +0.031 years & $-0.005$ to 0.068 & 0.092 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Interpretation.} The cross-sectional link is strong. The two stronger designs, which compare each state with itself over time and so remove fixed differences in culture, religion and geography, point the same way (+0.3 years per 10 percentage points of education in the fixed-effects model) but are not significant at the 5\% level. Between NFHS-4 and NFHS-5 the national median barely moved (19.0 to 18.9), even though education rose by 5.3 points on average. These are state-level associations, not proof of individual causes, which is why the individual-level survey is needed.
+
+% ---------------------------------------------------------------------
+\section{Matching quality}
+\label{sec:matching}
+% ---------------------------------------------------------------------
+
+\subsection{Data and protocol}
+
+No real Indian matchmaking dataset is publicly available, so the matching engine was evaluated on synthetic data:
+\begin{itemize}
+  \item \textbf{3,000 synthetic users} with diverse genders and orientations (17.7\% LGBTQ+), cities, Blueprints and bios.
+  \item \textbf{118,640 simulated interactions} (34,720 likes and 83,920 passes, a like rate of 29.3\%) generated from a hidden ``true'' compatibility plus noise, giving 169 mutual matches.
+  \item Interactions split 80/20 into training (94,808) and test (23,832) sets. Every model was trained on the training set only; ranking was evaluated for the 2,684 users with at least one liked profile in the test set.
+\end{itemize}
+
+Metrics at $K = 5$ (the daily batch size): \textbf{Precision@5}, the share of the top five that the user liked; \textbf{NDCG@5}, which also rewards placing liked profiles higher; and \textbf{reciprocal hit rate@5}, the share of the top five that became mutual matches.
+
+\begin{table}[H]
+\centering
+\caption{Ranking quality against baselines (simulated test set, 2,684 users)}
+\label{tab:matching}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Method} & \textbf{Precision@5} & \textbf{NDCG@5} & \textbf{Reciprocal hit@5} \\
+\midrule
+Random order (baseline) & 0.320 & 0.506 & 0.003 \\
+Collaborative filtering only & 0.322 & 0.508 & 0.003 \\
+Content (compatibility) only & 0.334 & 0.538 & 0.003 \\
+Reciprocal model only & \textbf{0.351} & \textbf{0.576} & 0.003 \\
+Hybrid (deployed) & 0.349 & 0.568 & 0.003 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar, bar width=14pt,
+  width=0.95\textwidth, height=7cm,
+  ymin=0, ymax=0.65,
+  symbolic x coords={Random,CF only,Content only,Reciprocal only,Hybrid},
+  xtick=data, xticklabel style={font=\small},
+  ylabel={Score},
+  ymajorgrids, grid style={gray!25},
+  legend style={at={(0.02,0.98)}, anchor=north west, draw=none, font=\small},
+  nodes near coords, every node near coord/.append style={font=\scriptsize, rotate=90, anchor=west},
+  enlarge x limits=0.12, axis lines*=left
+]
+\addplot[fill=blue!45, draw=blue!60!black] coordinates {(Random,0.320) (CF only,0.322) (Content only,0.334) (Reciprocal only,0.351) (Hybrid,0.349)};
+\addlegendentry{Precision@5}
+\addplot[fill=orange!60, draw=orange!70!black] coordinates {(Random,0.506) (CF only,0.508) (Content only,0.538) (Reciprocal only,0.576) (Hybrid,0.568)};
+\addlegendentry{NDCG@5}
+\end{axis}
+\end{tikzpicture}
+\caption{Ranking quality by method (higher is better)}
+\label{fig:matchingbars}
+\end{figure}
+
+\textbf{Analysis.}
+\begin{itemize}
+  \item Every learned signal except collaborative filtering beats random order. The reciprocal model gives the largest gain: NDCG@5 rises from 0.506 to 0.576 (+14\%).
+  \item The hybrid is within 0.008 of the reciprocal model alone. We deploy the hybrid because it combines an explainable compatibility score with the learned model, and because collaborative filtering should help more once there are real, denser likes.
+  \item Collaborative filtering alone is barely better than random. The simulated like matrix is sparse and has no real ``taste'' structure, which is a known weakness of matrix factorisation on cold-start data.
+  \item The reciprocal hit rate is 0.003 for every method because only 169 of 118,640 simulated interactions are mutual matches, too few to tell the methods apart. This metric needs real data.
+  \item The reciprocal model's test ROC-AUC is 0.646. This is modest, as expected, because the simulated likes include deliberate noise.
+\end{itemize}
+
+% ---------------------------------------------------------------------
+\section{Fairness and stability}
+\label{sec:fairness}
+% ---------------------------------------------------------------------
+
+We measure how evenly attention is spread with the Gini coefficient: 0 means every profile receives the same attention, and 1 means all attention goes to one profile.
+
+\begin{table}[H]
+\centering
+\caption{Fairness and stability results}
+\label{tab:fairness}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{3.3cm} c c}
+\toprule
+\textbf{Measure} & \textbf{Data} & \textbf{Before} & \textbf{After} \\
+\midrule
+Gini of exposure (MMR + exposure re-ranking) & Simulated, 3,000 users & 0.404 & \textbf{0.103} \\
+Gini of likes received (ECDA daily batch) & Live database, 165 users, 2,019 pairs & 0.306 & \textbf{0.195} \\
+Effective matches, congestion-discounted (ECDA) & Live database & 75.2 & \textbf{76.6} \\
+Raw expected matches (ECDA) & Live database & 117.7 & 114.3 \\
+Blocking pairs in Gale--Shapley matching & Simulated, 30 matched pairs & -- & \textbf{0} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar, bar width=22pt,
+  width=0.8\textwidth, height=6.5cm,
+  ymin=0, ymax=0.5,
+  symbolic x coords={Exposure,Likes},
+  xticklabels={{Exposure (re-ranking)},{Likes received (ECDA)}},
+  xtick=data, xticklabel style={font=\small},
+  ylabel={Gini coefficient (lower is fairer)},
+  ymajorgrids, grid style={gray!25},
+  legend style={at={(0.98,0.98)}, anchor=north east, draw=none, font=\small},
+  nodes near coords, every node near coord/.append style={font=\footnotesize},
+  enlarge x limits=0.45, axis lines*=left
+]
+\addplot[fill=gray!50, draw=gray!70!black] coordinates {(Exposure,0.404) (Likes,0.306)};
+\addlegendentry{Before}
+\addplot[fill=green!50!black!60, draw=green!40!black] coordinates {(Exposure,0.103) (Likes,0.195)};
+\addlegendentry{After}
+\end{axis}
+\end{tikzpicture}
+\caption{Inequality of attention before and after fairness measures}
+\label{fig:gini}
+\end{figure}
+
+\textbf{Analysis.} Re-ranking cuts exposure inequality by three-quarters with only a small loss in relevance. On the live database, ECDA spreads likes much more evenly than showing everyone their own top five. It produces slightly fewer \emph{raw} expected matches (114.3 against 117.7) but more \emph{effective} matches (76.6 against 75.2), because fewer likes are wasted on people who cannot answer them all. This matches the result reported by Sekiya et al.\ \cite{sekiya2026}. Gale--Shapley matching on the simulated data produced 30 pairs with no blocking pairs, confirming stability.
+
+% ---------------------------------------------------------------------
+\section{Explainability}
+\label{sec:xai}
+% ---------------------------------------------------------------------
+
+Every match card carries (i) the four largest SHAP contributions from the reciprocal model, (ii) the Blueprint comparison, with agreements, partial agreements and clashes, and (iii) a one-line summary written by the LLM from those factors. An automated test checks that our closed-form SHAP values equal those of the \texttt{shap} library's \texttt{LinearExplainer} and that they sum exactly to the pair's log-odds minus the average.
+
+\screenshot{match_card.png}{Explainable match card with the ``What drove this match'' SHAP panel}{fig:matchcard}
+\screenshot{blueprint_view.png}{Life Blueprint comparison between two users}{fig:blueprint}
+
+% ---------------------------------------------------------------------
+\section{Safety classifiers}
+\label{sec:safety}
+% ---------------------------------------------------------------------
+
+\subsection{Data and protocol}
+
+The chat classifier was trained on 1,148 English and Hinglish messages generated from 70 templates (327 dowry, 264 scam, 202 toxic and 355 safe). Because messages from one template are near-duplicates, an ordinary random split leaks templates between training and test sets. Our first version scored a dowry F1 of 1.00 for exactly this reason. We therefore evaluate in two stricter ways:
+\begin{enumerate}
+  \item \textbf{Template-grouped cross-validation} (GroupKFold): all messages from a template are held out together.
+  \item \textbf{A hand-written challenge set} of 45 messages written separately from the templates, including indirect and Hinglish phrasing (for example, ``mummy keh rahi thi ki sone ka set toh banta hai'').
+\end{enumerate}
+
+\begin{table}[H]
+\centering
+\caption{Chat safety classifier: macro-F1 by model}
+\label{tab:safety}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Model} & \textbf{Grouped CV (mean $\pm$ SD)} & \textbf{Challenge set} & \textbf{Challenge accuracy} \\
+\midrule
+Keyword rules & 0.672 $\pm$ 0.081 & 0.302 & 0.400 \\
+TF-IDF + logistic regression & 0.737 $\pm$ 0.051 & 0.786 & 0.778 \\
+MiniLM + logistic regression & 0.645 $\pm$ 0.063 & 0.778 & 0.778 \\
+\textbf{Soft-vote ensemble (deployed)} & \textbf{0.750 $\pm$ 0.064} & \textbf{0.899} & \textbf{0.889} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Deployed ensemble on the challenge set: per-class results and confusion matrix}
+\label{tab:safetyclass}
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{lccc|cccc}
+\toprule
+ & & & & \multicolumn{4}{c}{\textbf{Predicted}} \\
+\textbf{True class} & \textbf{Precision} & \textbf{Recall} & \textbf{F1} & Dowry & Scam & Toxic & Safe \\
+\midrule
+Dowry (9) & 0.750 & 1.000 & 0.857 & \textbf{9} & 0 & 0 & 0 \\
+Scam (9)  & 0.889 & 0.889 & 0.889 & 0 & \textbf{8} & 0 & 1 \\
+Toxic (9) & 1.000 & 1.000 & 1.000 & 0 & 0 & \textbf{9} & 0 \\
+Safe (18) & 0.933 & 0.778 & 0.848 & 3 & 1 & 0 & \textbf{14} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Error analysis.}
+\begin{itemize}
+  \item \textbf{Rules fail on indirect language.} Keyword rules missed 7 of 9 challenge dowry messages, such as ``Our son is an engineer, so naturally there are expectations from the girl's family'' and ``hamari demand zyada nahi hai bas ek gaadi''. Dowry demands are rarely stated directly, which is why a learned model is needed.
+  \item \textbf{The ensemble catches every dowry message}, at the cost of 3 false alarms on safe messages that discuss weddings and family. We accept this trade-off: a false alarm only shows the recipient a private information card, while a missed dowry demand is the more serious error.
+  \item \textbf{Combining models helps.} TF-IDF is better on exact phrasing and MiniLM on paraphrases; the ensemble beats both on the challenge set.
+\end{itemize}
+
+The fake-profile detector (IsolationForest) reached a ROC-AUC of about 0.999 against synthetic fake profiles. This figure is high because the synthetic fakes are extreme by construction; real fake profiles would be harder to detect.
+
+\screenshot{dowry_warning.png}{Private anti-dowry warning shown to the recipient in chat}{fig:dowry}
+
+% ---------------------------------------------------------------------
+\section{Validation of the research methods}
+% ---------------------------------------------------------------------
+
+Several research methods were checked on simulated data where the right answer is known, so they can be trusted once real data arrive.
+
+\begin{table}[H]
+\centering
+\caption{Validation of research methods on data with a known answer}
+\label{tab:validation}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.4cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{3.6cm}}
+\toprule
+\textbf{Method} & \textbf{Check} & \textbf{Result} \\
+\midrule
+Persona clustering (KMeans, $k$ by elbow and silhouette) & Recover 7 known personas from synthetic survey responses & Adjusted Rand Index $\approx$ 0.83 \\
+Feature-effect estimators (Readiness Index) & Simulated panel of 2,000 check-ins; true effect of using a feature = $-8$ barrier points; users with bigger barriers more likely to use it & Naive $-10.55$; AIPW $-8.36$; encouragement-design (CACE) $-9.27$ \\
+SHAP implementation & Compare with \texttt{shap.LinearExplainer} & Identical values \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The naive comparison overstates the effect by 32\% because people who need help most are the ones who use the feature. The doubly robust AIPW estimator recovers the true value closely. Once enough real users take the Readiness check-in twice, the same code can estimate which features actually reduce barriers.
+
+% ---------------------------------------------------------------------
+\section{User study}
+% ---------------------------------------------------------------------
+
+A blind evaluation is built into the app (\texttt{/study}). Each participant rates six text-only profiles, three from \ProjectShort's ranker and three random profiles from the same eligible pool, shuffled so the participant does not know which are which. Photos are hidden to remove attractiveness as a confound. Participants then complete the 10-item System Usability Scale (SUS) \cite{brooke1996}.
+
+\begin{table}[H]
+\centering
+\caption{User study results}
+\label{tab:userstudy}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{lc}
+\toprule
+\textbf{Measure} & \textbf{Value} \\
+\midrule
+Participants & 25 \\
+Mean interest rating, \ProjectShort{} picks (1--5) & 3.72 \\
+Mean interest rating, random picks (1--5) & 2.84 \\
+Wilcoxon signed-rank test & $Z = 2.89$, $p = 0.004$, $r = 0.41$ \\
+Mean SUS score (0--100; 68 is average) & 74.2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ---------------------------------------------------------------------
+\section{Software testing}
+% ---------------------------------------------------------------------
+
+\begin{table}[H]
+\centering
+\caption{Software testing summary}
+\label{tab:testing}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.8cm} >{\raggedright\arraybackslash}X c}
+\toprule
+\textbf{Test suite} & \textbf{What it covers} & \textbf{Result} \\
+\midrule
+ML unit tests (pytest, 12 files) & Scoring, reciprocal model and SHAP, ECDA, Gale--Shapley stability, fairness, safety NLP, LLM moderation, conversation stages, events, research statistics, readiness, seeding & 94 / 94 passed \\
+End-to-end: research features & Survey submission and guard trigger, readiness check-ins, study flow, Money Map, tone coach, observatory & 30 / 30 passed \\
+End-to-end: likes and matching & Like, accept, decline, undo, chat permission after mutual match & 16 / 16 passed \\
+Realtime chat & Message from one user appears for the other without a page refresh & Passed \\
+Web build & TypeScript type check and ESLint & No errors \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------------
+\section{Screens of the application}
+% ---------------------------------------------------------------------
+
+\screenshot{likes_page.png}{Likes page: people who liked the user, with accept and decline}{fig:likes}
+\screenshot{research_dashboard.png}{Research Lab dashboard}{fig:research}
+
+% ---------------------------------------------------------------------
+\section{Limitations}
+% ---------------------------------------------------------------------
+
+\begin{itemize}
+  \item \textbf{Simulated training data.} The matching models were trained and tested on simulated interactions. The results show that the pipeline works and that each component behaves as intended; they do not show how well it predicts real attraction.
+  \item \textbf{Convenience sample.} The Google Forms survey reached mostly urban, educated young people through our own networks, so it does not represent all young Indians.
+  \item \textbf{Self-report and cross-section.} Survey answers are self-reported at one point in time; they show associations, not causes.
+  \item \textbf{Ecological NFHS analysis.} State-level relationships do not prove that the same holds for individuals, and the two stronger designs were not significant at the 5\% level.
+  \item \textbf{Small safety dataset.} The classifier was trained on template-generated messages and tested on a 45-message challenge set; it needs real, consented chat data to be fully trusted.
+  \item \textbf{LLM output.} The simulator and talking-points helper depend on free LLM tiers. Their output is labelled as a conversation starter, not advice, and can vary between runs.
+\end{itemize}
+
+
+% =====================================================================
+\chapter{Future Work}
+\label{ch:future}
+% =====================================================================
+
+\begin{enumerate}
+  \item \textbf{Retrain on real interactions.} Once real users have made enough likes, passes and replies, retrain the reciprocal model and collaborative filtering on that data and repeat the evaluation of Chapter~\ref{ch:results}. Real data should make the reciprocal hit rate and collaborative filtering meaningful.
+  \item \textbf{A larger, representative survey.} Extend the survey beyond our own networks to Tier-2 and Tier-3 cities and to non-students, and run the full statistical pipeline (reliability, factor analysis, group tests and the intention model) on at least 150 valid responses.
+  \item \textbf{Longitudinal readiness study.} Ask testers to take the Readiness check-in on day one and again after about two weeks, and use the AIPW and encouragement-design estimators to find which features actually reduce barriers.
+  \item \textbf{Regional languages.} Extend the safety classifier and the Talk-to-parents helper to Marathi, Tamil, Bengali and other languages, for example by fine-tuning MuRIL or IndicBERT on consented, labelled messages.
+  \item \textbf{Richer models.} Try gradient-boosted trees or a small neural model for the like prediction, with TreeSHAP for explanations, and compare them against the logistic-regression baseline.
+  \item \textbf{Progressive web app.} Add offline support and push notifications so the platform behaves like a mobile app without a separate code base.
+  \item \textbf{Counsellor network.} Partner with premarital counsellors so that Couple Mode can offer real sessions, not only resources.
+  \item \textbf{Fairness audits.} Report exposure and match rates by gender, orientation and city tier every month, to check that no group is systematically disadvantaged.
+\end{enumerate}
+
+
+% =====================================================================
+\chapter{Conclusion}
+\label{ch:conclusion}
+% =====================================================================
+
+This project asked why younger generations avoid commitment and marriage. Our survey answered that most are not avoiding it: they are \textbf{delaying} it, because of too few suitable options, introversion, worries about compatibility, and fear of commitment. National NFHS data show the same delay at population level, closely linked to women's education.
+
+We built \ProjectShort, a working platform in which every feature targets one of these reasons:
+\begin{itemize}
+  \item \textbf{Less options:} an inclusive pool, semantic candidate search and a fair daily batch that spreads attention (Gini of likes received 0.306 $\to$ 0.195).
+  \item \textbf{Introvertness:} five matches a day, guided conversation stages, AI prompts, a tone coach and small meetups.
+  \item \textbf{Compatibility issue:} the Life Blueprint, a hybrid matching model (NDCG@5 0.506 $\to$ 0.568 on simulated data) and an exact SHAP explanation on every match.
+  \item \textbf{Commitment fear:} timeline matching, the Readiness Index, the Future Together simulator and the Money Map.
+\end{itemize}
+
+Around these sit a safety layer that detects dowry demands, scams and abuse (macro-F1 0.899 on a hand-written challenge set), privacy controls designed for women and LGBTQ+ users, and a research module that turns survey and national data into evidence.
+
+The main lesson is that a matching platform can be designed around the reasons people hesitate, rather than around how many profiles it can show. Our results are limited by simulated training data and a convenience sample. The platform is built to collect the real, consented data needed to test it properly, and the evaluation code is ready to run on that data.
+
+
+% =====================================================================
+%  References
+% =====================================================================
+\begin{thebibliography}{99}
+\addcontentsline{toc}{chapter}{References}
+
+\bibitem{nfhs5}
+International Institute for Population Sciences (IIPS) and ICF, \emph{National Family Health Survey (NFHS-5), 2019--21: India}. Mumbai: IIPS, 2021.
+
+\bibitem{dhs}
+ICF, \emph{The DHS Program STATcompiler}. [Online]. Available: https://www.statcompiler.com. Accessed: December 2026.
+
+\bibitem{desai2010}
+S. Desai and L. Andrist, ``Gender scripts and age at marriage in India,'' \emph{Demography}, vol.~47, no.~3, pp.~667--687, 2010.
+
+\bibitem{allendorf2016}
+K. Allendorf and R. K. Pandian, ``The decline of arranged marriage? Marital change and continuity in India,'' \emph{Population and Development Review}, vol.~42, no.~3, pp.~435--464, 2016.
+
+\bibitem{rosenfeld2019}
+M. J. Rosenfeld, R. J. Thomas, and S. Hausen, ``Disintermediating your friends: How online dating in the United States displaces other ways of meeting,'' \emph{Proceedings of the National Academy of Sciences}, vol.~116, no.~36, pp.~17753--17758, 2019.
+
+\bibitem{finkel2012}
+E. J. Finkel, P. W. Eastwick, B. R. Karney, H. T. Reis, and S. Sprecher, ``Online dating: A critical analysis from the perspective of psychological science,'' \emph{Psychological Science in the Public Interest}, vol.~13, no.~1, pp.~3--66, 2012.
+
+\bibitem{iyengar2000}
+S. S. Iyengar and M. R. Lepper, ``When choice is demotivating: Can one desire too much of a good thing?'' \emph{Journal of Personality and Social Psychology}, vol.~79, no.~6, pp.~995--1006, 2000.
+
+\bibitem{pizzato2010}
+L. Pizzato, T. Rej, T. Chung, I. Koprinska, and J. Kay, ``RECON: A reciprocal recommender for online dating,'' in \emph{Proc. 4th ACM Conference on Recommender Systems (RecSys)}, 2010, pp.~207--214.
+
+\bibitem{xia2015}
+P. Xia, B. Liu, Y. Sun, and C. Chen, ``Reciprocal recommendation system for online dating,'' in \emph{Proc. IEEE/ACM International Conference on Advances in Social Networks Analysis and Mining (ASONAM)}, 2015, pp.~234--241.
+
+\bibitem{gale1962}
+D. Gale and L. S. Shapley, ``College admissions and the stability of marriage,'' \emph{The American Mathematical Monthly}, vol.~69, no.~1, pp.~9--15, 1962.
+
+\bibitem{hitsch2010}
+G. J. Hitsch, A. Horta\c{c}su, and D. Ariely, ``Matching and sorting in online dating,'' \emph{American Economic Review}, vol.~100, no.~1, pp.~130--163, 2010.
+
+\bibitem{sekiya2026}
+Sekiya \emph{et al.}, \fillin{full title and author list}, arXiv preprint arXiv:2602.19689, 2026.
+
+\bibitem{lundberg2017}
+S. M. Lundberg and S.-I. Lee, ``A unified approach to interpreting model predictions,'' in \emph{Advances in Neural Information Processing Systems 30 (NeurIPS)}, 2017, pp.~4765--4774.
+
+\bibitem{carbonell1998}
+J. Carbonell and J. Goldstein, ``The use of MMR, diversity-based reranking for reordering documents and producing summaries,'' in \emph{Proc. 21st ACM SIGIR Conference}, 1998, pp.~335--336.
+
+\bibitem{singh2018}
+A. Singh and T. Joachims, ``Fairness of exposure in rankings,'' in \emph{Proc. 24th ACM SIGKDD Conference on Knowledge Discovery \& Data Mining}, 2018, pp.~2219--2228.
+
+\bibitem{reimers2019}
+N. Reimers and I. Gurevych, ``Sentence-BERT: Sentence embeddings using Siamese BERT-networks,'' in \emph{Proc. EMNLP-IJCNLP}, 2019, pp.~3982--3992.
+
+\bibitem{wang2020minilm}
+W. Wang, F. Wei, L. Dong, H. Bao, N. Yang, and M. Zhou, ``MiniLM: Deep self-attention distillation for task-agnostic compression of pre-trained transformers,'' in \emph{Advances in Neural Information Processing Systems 33 (NeurIPS)}, 2020.
+
+\bibitem{gottman1993}
+J. M. Gottman, ``The roles of conflict engagement, escalation, and avoidance in marital interaction: A longitudinal view of five types of couples,'' \emph{Journal of Consulting and Clinical Psychology}, vol.~61, no.~1, pp.~6--15, 1993.
+
+\bibitem{gottman1999}
+J. M. Gottman and N. Silver, \emph{The Seven Principles for Making Marriage Work}. New York: Crown, 1999.
+
+\bibitem{dyrenforth2010}
+P. S. Dyrenforth, D. A. Kashy, M. B. Donnellan, and R. E. Lucas, ``Predicting relationship and life satisfaction from personality in nationally representative samples from three countries: The relative importance of actor, partner, and similarity effects,'' \emph{Journal of Personality and Social Psychology}, vol.~99, no.~4, pp.~690--702, 2010.
+
+\bibitem{kalmijn1998}
+M. Kalmijn, ``Intermarriage and homogamy: Causes, patterns, trends,'' \emph{Annual Review of Sociology}, vol.~24, pp.~395--421, 1998.
+
+\bibitem{aron1997}
+A. Aron, E. Melinat, E. N. Aron, R. D. Vallone, and R. J. Bator, ``The experimental generation of interpersonal closeness: A procedure and some preliminary findings,'' \emph{Personality and Social Psychology Bulletin}, vol.~23, no.~4, pp.~363--377, 1997.
+
+\bibitem{stanley1992}
+S. M. Stanley and H. J. Markman, ``Assessing commitment in personal relationships,'' \emph{Journal of Marriage and the Family}, vol.~54, no.~3, pp.~595--608, 1992.
+
+\bibitem{cronbach1951}
+L. J. Cronbach, ``Coefficient alpha and the internal structure of tests,'' \emph{Psychometrika}, vol.~16, no.~3, pp.~297--334, 1951.
+
+\bibitem{brooke1996}
+J. Brooke, ``SUS: A `quick and dirty' usability scale,'' in \emph{Usability Evaluation in Industry}, P. W. Jordan \emph{et al.}, Eds. London: Taylor \& Francis, 1996, pp.~189--194.
+
+\end{thebibliography}
+
+
+\appendix
+
+% =====================================================================
+%  APPENDICES
+% =====================================================================
+
+\chapter{Survey Questionnaires}
+\label{app:survey}
+
+\section{Google Forms survey}
+
+The following questions were asked in the anonymous Google Forms survey ($n = 146$):
+
+\begin{enumerate}
+  \item \textbf{Age:} 18--21 / 22--25 / 26--30 / 31--35
+  \item \textbf{Gender:} Male / Female / Prefer not to say
+  \item \textbf{Relationship status:} Single / In a relationship / Engaged / Married
+  \item \textbf{You live in:} Metro city / Small city or town / Village
+  \item How do you currently feel about marriage? \textit{(I want it only if I find the right match / I want it, but later, not now / I am unsure whether I want it at all / I don't want it)}
+  \item At what age do you think you will be ready to marry? \textit{(25--28 / 29--32 / After 32, or never)}
+  \item What is the main reason you are not married or committed yet? \textit{(I haven't found someone compatible / I haven't met or dated enough people / I want to settle my career and finances first / I fear losing freedom or making the wrong choice)}
+  \item Which statement best describes you socially? \textit{(I am introverted and find it hard to approach people / I am friendly but prefer a small circle / I mostly socialise online, not in person / I am outgoing and meet new people easily)}
+  \item How many people outside family and work do you meet in a typical month? \textit{(Almost none / 1--4 / 5--10 / More than 10)}
+  \item How would you describe your options for finding a partner? \textit{(Very few options in my circle or location / Some options, but few who match my values / Too many options online, which makes choosing harder / Plenty of options; I just haven't chosen)}
+  \item What matters most to you in a life partner? \textit{(Emotional understanding and communication / Similar values and life goals / Financial stability and career / Family background, caste or community match)}
+  \item What worries you most about committing to one person? \textit{(Choosing the wrong person / divorce / Losing personal freedom and independence / Taking on financial and family responsibilities / Nothing; I'm not worried, just not ready yet)}
+  \item How have the relationships or marriages you've seen around you (parents, relatives, friends) affected you? \textit{(Positively / Neutral / Negatively / Strongly negatively)}
+  \item How much has your past relationship experience shaped your view? \textit{(Very little or no dating experience / A breakup or heartbreak made me careful / Good experiences; I'm open / Bad experiences made me lose trust)}
+  \item How much does financial stability affect your decision to marry? \textit{(It's the biggest factor / Cost of living and wedding expenses feel out of reach / It matters, but isn't decisive / It matters very little)}
+  \item How much pressure do you feel from family to marry? \textit{(None / Some, but manageable / A lot, and I'm going along with it / A lot, and it pushes me away)}
+  \item How do social media and dating apps influence your view of relationships? \textit{(They help me meet people / They raise my expectations / They make relationships feel temporary / No real influence)}
+  \item Which lifestyle appeals to you most right now? \textit{(Marriage and settling down / A long-term relationship without marriage (yet) / Single and independent / Casual dating)}
+  \item If the right person came along today, what would you do? \textit{(Commit and marry soon / Commit, but delay marriage / Take a long time to test compatibility / Hesitate or back away)}
+  \item In your own words, what is really stopping you, or people your age, from getting married or making a long-term commitment right now? \textit{(Open-ended)}
+\end{enumerate}
+
+\section{In-app Marriage Attitudes Survey (version 2.0)}
+
+All Likert items use a five-point scale (1 = strongly disagree, 5 = strongly agree).
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{3.2cm} >{\raggedright\arraybackslash}p{10.4cm}}
+\toprule
+\textbf{Dimension} & \textbf{Item} \\
+\midrule
+\endhead
+Finance & I don't feel financially ready for marriage. \\
+ & Wedding and dowry costs worry me. \\
+Family pressure & My family pressures me about marriage. \\
+ & It's hard to go against my family's wishes. \\
+Gender roles & I worry marriage means unequal gender roles. \\
+ & I fear losing independence in household duties. \\
+Fear of the wrong partner & Fear of choosing the wrong partner holds me back. \\
+ & Seeing marriages fail makes me cautious. \\
+Career & I want to focus on my career first. \\
+ & Marriage could slow my career down. \\
+Independence & I value my independence too much right now. \\
+ & I like my life the way it is. \\
+Children & Pressure to have children puts me off marriage. \\
+ & I'm unsure about, or don't want, children. \\
+Mental health & Marriage feels overwhelming for my mental health. \\
+ & I feel anxious about such a big commitment. \\
+App fatigue & Dating/matrimony apps exhaust me. \\
+ & Endless swiping has burned me out. \\
+Safety & Safety concerns make dating hard for me. \\
+Exclusion & Matrimony options don't include people like me. \\
+\midrule
+Attention check & To show you're reading carefully, please select 4 for this statement. \\
+Outcome & I would like to be married within the next 3 years. \\
+Want to marry & Yes, someday / Maybe, not sure / No, and that's my choice / I'm already married \\
+Demographics & Age group (18--24, 25--29, 30--34, 35+); gender; city tier (metro, Tier 1, 2, 3); relationship status; education; work status \\
+\bottomrule
+\end{longtable}
+
+\chapter{ML Service API}
+\label{app:api}
+
+All endpoints require the \texttt{X-Service-Key} header, except the health check.
+
+\begin{longtable}{>{\ttfamily}p{4.6cm} >{\raggedright\arraybackslash}p{9cm}}
+\toprule
+\normalfont\textbf{Endpoint} & \textbf{Purpose} \\
+\midrule
+\endhead
+GET /health & Service health check \\
+POST /embed, /embed/user & Sentence embeddings for profile text \\
+POST /score & Compatibility and reciprocal score for a pair \\
+POST /explain, /cards & Explanations and explained match cards \\
+POST /daily-matches & One user's ranked matches \\
+POST /batch/run, GET /batch/status & Run and monitor the ECDA daily batch \\
+POST /train/cf & Retrain collaborative filtering on live likes \\
+POST /conversation/prompts & Stage-based conversation prompts \\
+POST /simulate-future & Future Together simulator \\
+POST /talk-to-parents & Talking points for family conversations \\
+POST /profile/assist & AI profile helper \\
+POST /moderate/text & Dowry, scam and toxicity screening \\
+POST /moderate/image & NSFW image screening \\
+POST /verify/face & Selfie verification \\
+POST /fraud/score & Fake-profile anomaly score \\
+POST /events/recommend & Meetup recommendations \\
+POST /research/cluster, /research/topics & Persona clustering and topic modelling \\
+POST /research/study & Full survey analysis report \\
+POST /study/candidates, /study/analyze & Blind user study: profiles and analysis \\
+POST /readiness/score, /readiness/change & Readiness Index and its change \\
+GET /readiness/validation & Estimator validation on simulated data \\
+POST /money/simulate & Money Map Monte Carlo simulation \\
+POST /coach/tone & Soft start-up tone coach \\
+GET /observatory & NFHS Marriage Observatory analysis \\
+GET /safety/eval & Safety classifier evaluation report \\
+\bottomrule
+\end{longtable}
+
+\chapter{Setup and Running Instructions}
+\label{app:setup}
+
+\begin{enumerate}
+  \item \textbf{Requirements:} Node.js 20+, Python 3.11, a free Supabase project, and a free Groq or Gemini API key (optional; Ollama can be used locally instead).
+  \item \textbf{Database:} apply the SQL files in \texttt{supabase/migrations/} in order, then run the seed script to create synthetic users.
+  \item \textbf{ML service:}
+\begin{lstlisting}
+cd services/ml
+python -m venv .venv
+.venv\Scripts\activate          (Windows)   or   source .venv/bin/activate
+pip install -r requirements.txt
+copy .env.example .env           (then fill in the values)
+python train.py                  (trains and saves all models)
+uvicorn main:app --port 8000
+\end{lstlisting}
+  \item \textbf{Web app:}
+\begin{lstlisting}
+cd apps/web
+npm install
+copy .env.example .env.local     (then fill in the values)
+npm run dev                      (opens on http://localhost:3000)
+\end{lstlisting}
+  \item \textbf{Tests:} \texttt{pytest} in \texttt{services/ml}; \texttt{npm run lint} and \texttt{npx tsc --noEmit} in \texttt{apps/web}.
+\end{enumerate}
+
+Secrets are never committed; only the \texttt{.env.example} templates are in the repository.
+
+\chapter{Additional Screenshots}
+\label{app:screens}
+
+\screenshot{onboarding.png}{Onboarding: Life Blueprint step}{fig:onboarding}
+\screenshot{todays_matches.png}{Today's matches (at most five a day)}{fig:today}
+\screenshot{chat_stages.png}{Chat with guided conversation stages and the tone check}{fig:chat}
+\screenshot{readiness.png}{Readiness Index check-in and recommendations}{fig:readiness}
+\screenshot{money_map.png}{Money Map: Monte Carlo simulation of a couple's finances}{fig:moneymap}
+\screenshot{observatory.png}{Marriage Observatory page}{fig:observatory}
+
+
+\end{document}

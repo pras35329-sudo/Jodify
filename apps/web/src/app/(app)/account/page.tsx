@@ -1,5 +1,8 @@
 import {
   CalendarHeart,
+  Gauge,
+  HeartHandshake,
+  PiggyBank,
   CheckCircle2,
   Circle,
   FlaskConical,
@@ -13,6 +16,7 @@ import {
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
+import { ServiceUnavailableError } from "@/lib/me";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Home — Jodify" };
@@ -31,7 +35,7 @@ export default async function HomePage() {
   } = await supabase.auth.getUser();
   if (!user) return null; // layout already redirects
 
-  const [{ data: p }, { count: photoCount }, { data: qa }, { data: bp }, { data: ver }, { data: counts }] =
+  const [{ data: p, error: profileError }, { count: photoCount }, { data: qa }, { data: bp }, { data: ver }, { data: counts }] =
     await Promise.all([
       supabase
         .from("profiles")
@@ -44,6 +48,9 @@ export default async function HomePage() {
       supabase.from("verifications").select("status").eq("user_id", user.id).eq("status", "verified").limit(1),
       supabase.rpc("nav_counts"),
     ]);
+
+  // An outage must never look like "not onboarded" (that used to show the form again).
+  if (profileError) throw new ServiceUnavailableError();
 
   const c = (Array.isArray(counts) ? counts[0] : counts) ?? {
     unread_chats: 0,
@@ -103,11 +110,11 @@ export default async function HomePage() {
       hint: c.todays_left ? "Review today's set" : "You're caught up — new set tomorrow",
     },
     {
-      href: "/matches#likes",
+      href: "/likes",
       icon: Sparkles,
       value: c.likes_you,
       label: c.likes_you === 1 ? "person likes you" : "people like you",
-      hint: c.likes_you ? "Like back to match instantly" : "Likes appear here",
+      hint: c.likes_you ? "See who — then accept or decline" : "Likes appear here",
     },
     {
       href: "/chats",
@@ -119,6 +126,9 @@ export default async function HomePage() {
   ];
 
   const tools = [
+    { href: "/readiness", icon: Gauge, title: "My readiness", text: "What's holding you back — and what might help. 2-minute check-in." },
+    { href: "/tools/money-map", icon: PiggyBank, title: "Money Map", text: "When could you comfortably marry? 4,000 simulated futures." },
+    { href: "/tools/soft-startup", icon: HeartHandshake, title: "Soft start-up coach", text: "Say hard things kindly — before you hit send." },
     { href: "/tools/talk-to-parents", icon: MessagesSquare, title: "Talk to parents", text: "Respectful talking points, in English or Hindi." },
     { href: "/events", icon: CalendarHeart, title: "Meetups", text: "Small group events near you, picked by interests." },
     { href: "/family", icon: Users, title: "Family Mode", text: "Let family suggest — you stay in control." },

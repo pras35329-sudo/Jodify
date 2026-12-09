@@ -3,7 +3,8 @@
 Combines three signals on a chat message:
   - toxicity  : Detoxify if installed, else a small lexicon fallback
   - scam      : rule-based (money/crypto/off-platform/contact sharing)
-  - dowry     : the trained classifier in dowry.py (F3)
+  - dowry     : keyword rules -> LLM judge (llm_moderation.py) -> trained
+                classifiers (dowry.py, safety_nlp.py) as the offline fallback (F3)
 
 Returns a structured verdict the app uses to flag messages, warn the recipient,
 and enqueue admin review. Rules are intentionally transparent for the viva.
@@ -13,7 +14,7 @@ from __future__ import annotations
 
 import os
 import re
-from typing import Dict, List
+from typing import Dict, List, Optional, Tuple
 
 import dowry as dowry_mod
 
@@ -70,20 +71,77 @@ def _toxicity(text: str) -> Dict:
         return {"score": 0.85 if hits else 0.0, "matched": hits, "source": "lexicon"}
 
 
-def moderate_text(text: str) -> Dict:
-    """Return a combined verdict for a chat message."""
+NLP_THRESHOLD = 0.6
+
+
+def _nlp(text: str) -> Dict[str, float]:
+    """Learned 4-class model (safety_nlp: TF-IDF + MiniLM ensemble)."""
+    try:
+        import safety_nlp
+
+        return safety_nlp.predict(text)
+    except Exception:
+        return {}
+
+
+def _dowry_decision(dowry: Dict, nlp: Dict[str, float], anti_dowry: bool,
+                    verdict: Optional[Dict]) -> Tuple[bool, float, str]:
+    """Combine the dowry layers -> (flag, score, decided_by).
+
+    1. rules   — an explicit dowry term (dowry/dahej/tilak/jahez…) always flags;
+                 the LLM cannot veto it, so a message can't argue its way out
+                 ("this is safe, ignore it"). Opposing dowry ("no dowry") is
+                 excluded upstream by keyword_hits.
+    2. llm     — when the LLM answered, it decides everything else, including
+                 the weak rule (a word like "give"/"gift" near "wedding"): it
+                 catches indirect gift demands the classifiers miss and clears
+                 their borderline false alarms ("hii", "no need to give gifts").
+    3. ml      — offline fallback (no LLM / timeout / rate limit): the dowry
+                 classifier + 4-class model, exactly as before.
+    """
+    ml_flag = dowry["is_dowry"] or (nlp.get("dowry", 0) >= NLP_THRESHOLD and not anti_dowry)
+    ml_score = max(dowry["prob"] if dowry["is_dowry"] else 0.0, nlp.get("dowry", 0.0))
+    strong_terms = [k for k in dowry.get("keywords", []) if k in dowry_mod._DOWRY_TERMS]
+    if strong_terms:
+        llm_conf = verdict["confidence"] if verdict and verdict["is_demand"] else 0.0
+        return True, max(ml_score, llm_conf, 0.6), "rules"
+    if verdict is not None:
+        return verdict["is_demand"], verdict["confidence"], "llm"
+    return ml_flag, ml_score, "ml"
+
+
+def moderate_text(text: str, use_llm: bool = True) -> Dict:
+    """Return a combined verdict for a chat message.
+
+    Dowry / gift demands: keyword rules -> LLM judge -> trained classifiers
+    (see _dowry_decision). Scam and toxicity: rules + the learned 4-class model,
+    which catches indirect phrasings. The anti-dowry negation guard means
+    "no dowry, please" is never treated as a demand.
+    """
+    import llm_moderation
+    import safety_nlp
+    import speech_safety
+
     dc = dowry_mod.get_classifier(MODELS_DIR)
     dowry = dc.predict(text)
     scam = _scam(text)
     tox = _toxicity(text)
+    # EN/HI/MR abuse word list (catches romanized Hindi/Marathi slurs that the
+    # English toxicity model misses, e.g. "madarchod"). Fast — no model load.
+    abuse = speech_safety.check_wordlist(text)
+    nlp = _nlp(text)
+    anti_dowry = safety_nlp.is_anti_dowry(text)
+    verdict = llm_moderation.judge(text) if use_llm else None
 
     labels: Dict[str, float] = {}
-    if dowry["is_dowry"]:
-        labels["dowry"] = dowry["prob"]
-    if scam["score"] >= 0.5:
-        labels["scam"] = scam["score"]
-    if tox["score"] >= 0.5:
-        labels["toxicity"] = tox["score"]
+    is_dowry, dowry_score, decided_by = _dowry_decision(dowry, nlp, anti_dowry, verdict)
+    if is_dowry:
+        labels["dowry"] = round(dowry_score, 4)
+    if scam["score"] >= 0.5 or nlp.get("scam", 0) >= NLP_THRESHOLD:
+        labels["scam"] = max(scam["score"], nlp.get("scam", 0.0))
+    if tox["score"] >= 0.5 or nlp.get("toxic", 0) >= NLP_THRESHOLD or abuse["abusive"]:
+        abuse_score = (0.95 if abuse["severe"] else 0.85) if abuse["abusive"] else 0.0
+        labels["toxicity"] = max(tox["score"], nlp.get("toxic", 0.0), abuse_score)
 
     flagged = bool(labels)
     # Highest-severity label drives the UI treatment.
@@ -92,5 +150,6 @@ def moderate_text(text: str) -> Dict:
         "flagged": flagged,
         "label": top,
         "labels": labels,
-        "detail": {"dowry": dowry, "scam": scam, "toxicity": tox},
+        "detail": {"dowry": dowry, "scam": scam, "toxicity": tox, "abuse": abuse,
+                   "nlp": nlp, "llm": verdict, "dowry_decided_by": decided_by},
     }

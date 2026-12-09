@@ -1,0 +1,18 @@
+% =====================================================================
+\chapter{Conclusion}
+\label{ch:conclusion}
+% =====================================================================
+
+This project asked why younger generations avoid commitment and marriage. Our survey answered that most are not avoiding it: they are \textbf{delaying} it, because of too few suitable options, introversion, worries about compatibility, and fear of commitment. National NFHS data show the same delay at population level, closely linked to women's education.
+
+We built \ProjectShort, a working platform in which every feature targets one of these reasons:
+\begin{itemize}
+  \item \textbf{Less options:} an inclusive pool, semantic candidate search and a fair daily batch that spreads attention (Gini of likes received 0.306 $\to$ 0.195).
+  \item \textbf{Introvertness:} five matches a day, guided conversation stages, AI prompts, a tone coach and small meetups.
+  \item \textbf{Compatibility issue:} the Life Blueprint, a reciprocal matching model (NDCG@5 0.506 $\to$ 0.576 on simulated data) and an exact SHAP explanation on every match.
+  \item \textbf{Commitment fear:} timeline matching, the Readiness Index, the Future Together simulator and the Money Map.
+\end{itemize}
+
+Around these sit a safety layer that detects dowry demands, scams and abuse (macro-F1 0.899 on a hand-written challenge set), privacy controls designed for women and LGBTQ+ users, and a research module that turns survey and national data into evidence.
+
+The main lesson is that a matching platform can be designed around the reasons people hesitate, rather than around how many profiles it can show. Our results are limited by simulated training data and a convenience sample. The platform is built to collect the real, consented data needed to test it properly, and the evaluation code is ready to run on that data.

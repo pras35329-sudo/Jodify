@@ -11,6 +11,7 @@ import { ProfileEditor } from "@/components/profile/profile-editor";
 import { SelfieVerify } from "@/components/selfie-verify";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ServiceUnavailableError, requireUser } from "@/lib/me";
 import { createClient } from "@/lib/supabase/server";
 import {
   BP_CAREER,
@@ -53,12 +54,9 @@ function Section({ id, title, description, children }: { id?: string; title: str
 
 export default async function ProfilePage() {
   const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  const user = await requireUser(supabase);
 
-  const [{ data: p }, { data: bp }, { data: idn }, { data: qa }, { data: photo }, { data: ver }] = await Promise.all([
+  const [{ data: p, error: profileError }, { data: bp }, { data: idn }, { data: qa }, { data: photo }, { data: ver }] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", user.id).single(),
     supabase.from("blueprint").select("*").eq("user_id", user.id).maybeSingle(),
     supabase.from("identity").select("show_orientation_publicly, show_gender_history_publicly").eq("user_id", user.id).maybeSingle(),
@@ -67,6 +65,8 @@ export default async function ProfilePage() {
     supabase.from("verifications").select("status").eq("user_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
 
+  // An outage must never look like "not onboarded".
+  if (profileError) throw new ServiceUnavailableError();
   if (!p?.onboarding_completed) redirect("/onboarding");
 
   let avatar: string | null = null;

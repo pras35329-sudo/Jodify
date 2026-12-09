@@ -177,7 +177,7 @@ export default function Landing({ searchParams }: { searchParams?: { deleted?: s
             <a href="#why" className="hover:text-foreground">Why Jodify</a>
             <a href="#how" className="hover:text-foreground">How it works</a>
             <Link href="/safety" className="hover:text-foreground">Safety</Link>
-            <Link href="/survey" className="hover:text-foreground">Research</Link>
+            <Link href="/observatory" className="hover:text-foreground">Research</Link>
           </nav>
           <div className="flex items-center gap-1.5">
             <ThemeToggle />
@@ -393,6 +393,7 @@ export default function Landing({ searchParams }: { searchParams?: { deleted?: s
             <Link href="/safety" className="hover:text-foreground">Safety</Link>
             <Link href="/rights" className="hover:text-foreground">LGBTQ+ rights</Link>
             <Link href="/survey" className="hover:text-foreground">Research survey</Link>
+            <Link href="/observatory" className="hover:text-foreground">Observatory</Link>
             <Link href="/login" className="hover:text-foreground">Sign in</Link>
           </nav>
         </div>

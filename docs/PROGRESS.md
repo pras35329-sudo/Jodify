@@ -4,6 +4,181 @@ A running record of what's built, phase by phase. Updated at the end of each pha
 
 ---
 
+## Final report (black book) — drafted, not yet compiled
+
+- LaTeX source in `docs/report/` (VJTI format: front matter, Ch 1–9, Appendices A–D).
+  Charts and diagrams are TikZ/pgfplots built from the project's real numbers; screenshots
+  go in `docs/report/figures/`.
+- Open items (shown in red `\fillin{}` markers): guide/HOD names, dates, Google Forms
+  results and questions, user-study numbers, the full ECDA citation.
+- See `docs/report/README.md` for compile steps and the source of every number.
+- Screenshots for the final report (`latex/fyp.tex`) captured from the running app into
+  `latex/figures/` (2026-12-07).
+
+## Phase 18 — Safe video calls + AI safety guard ✅ (2026-12-09, in review)
+
+Opt-in video calls between matched, **both-verified** users, watched in real time
+by a server-side AI guard. All free tools (LiveKit OSS / free tier). Builds on
+Phase 17 verification. See `docs/PLAN_verification_and_video_calls.md`.
+
+**Eligibility** (`can_call()` RPC, migration `0021_video_calls.sql`)
+- A call needs: mutual match, open chat at the **Values/Future** stage, **both users
+  Aadhaar-verified**, neither sanctioned, not a blocked pair — re-checked when the token
+  is minted so a fresh ban blocks the connection.
+
+**Call flow** (Next.js API routes + LiveKit)
+- `POST /api/calls/request` (caller consent) → `respond` (callee accept/decline + consent)
+  → `token` (mint LiveKit JWT) → `end`. Realtime on `calls` rings the callee.
+- Caller + callee **both consent to AI monitoring** before the call connects.
+- The guard is started **before anyone joins**; if it can't run, the call is refused
+  (an unmonitored call is never allowed).
+
+**AI safety guard** (`services/ml/guard/`, `POST /guard/start|stop`)
+- A hidden LiveKit participant samples video (~1 fps) and audio:
+  - **Nudity** — NudeNet on frames; 2-of-3 exposed frames → end call + temporary ban.
+  - **Obscene gesture** — MediaPipe Hand Landmarker geometry (`gestures.py`); middle-finger
+    3× in 5 s → end call.
+  - **Abusive speech** — speech→text → `speech_safety.classify` (EN/HI/MR word list +
+    MuRIL abusive model + optional LLM); severe → end + ban, else warn-then-end.
+- On a violation: ends the call, saves **only the 30 s evidence span** to the private
+  `call-evidence` bucket, raises a **temporary** suspension (pending review) and a
+  `call_violations` row. Permanent bans stay an admin decision.
+- All detector/SDK imports are **lazy**, so the ML service and test suite run without
+  LiveKit / MediaPipe / NudeNet installed.
+
+**Admin** — `/admin/calls` shows each violation with the evidence frames and a link to the
+offender's page to overturn or make the ban permanent.
+
+**Testing** — 19 new ML tests (`tests/test_call_guard.py`: gesture geometry, EN/HI/MR
+wordlist incl. no-substring false positives, the full decision engine) → **ML tests
+124/124**. `tsc` + `next lint` clean. Live LiveKit wiring is written but can't be executed
+in this environment (no media server) — the pure algorithms are unit-tested.
+
+**Migration** `0021_video_calls.sql`; **env** `LIVEKIT_URL/API_KEY/API_SECRET` (+ guard
+tuning). Optional deps commented in `requirements.txt`.
+
+**Next:** Phase 19 — polish, demo script, and deploy notes for the call feature.
+
+---
+
+## Phase 17 — Aadhaar verification & admin console ✅ (2026-12-09, in review)
+
+Identity verification to make Jodify safe and adults-only; the foundation for
+Phase 18 (video calls). All free tools. See `docs/PLAN_verification_and_video_calls.md`.
+
+**Automatic Aadhaar check** (`services/ml/aadhaar.py`, `POST /verify/aadhaar`)
+- Reads the Secure QR from a photo/PDF (zxing-cpp / pypdfium2), decodes the payload,
+  and **verifies UIDAI's RSA-2048/SHA-256 signature** with `cryptography` (real crypto —
+  a tampered byte fails). No online UIDAI call.
+- Auto-verifies only if **all** pass: signature valid, age ≥ 18, DOB matches profile,
+  name match ≥ 85 (`rapidfuzz`), live-selfie vs QR photo (DeepFace), not reused, not
+  blocklisted. Any failure → auto-reject with a reason; the user retries (≤ 5/day).
+- **Privacy:** document + extracted details stored privately, visible to the admin only,
+  and **purged after 24 h** (hourly job) — only `verified` + a one-way HMAC fingerprint
+  remain. The fingerprint stops one Aadhaar verifying two accounts and blocks banned people.
+  Aadhaar number is never stored.
+- **Gating:** chat (DB trigger `enforce_message_rules`) now requires **both** users verified
+  and un-sanctioned; the app shows a "verify to unlock chat & calls" banner.
+
+**Admin console** (`/admin/*`, role-gated layout)
+- Dashboard (users, verified %, awaiting-review counter, bans, reports, queue, ML health);
+  verifications log (24 h document review via signed URLs); user search + detail with
+  actions; append-only audit log.
+- Sanctions model (`user_sanctions`, `identity_blocklist`): temporary (pending review) /
+  permanent bans, applied at the auth level via Supabase `ban_duration`; **AI only ever
+  raises temporary bans — permanent is always an admin decision** (single admin), every
+  action audited. RPCs are SECURITY DEFINER + `is_admin()`-gated.
+
+**Migration** `0020_identity_verification.sql`; **env** `AADHAAR_UIDAI_CERT_PEM`,
+`AADHAAR_FINGERPRINT_SECRET` (+ `AADHAAR_REQUIRE_FACE=0` for a demo without DeepFace).
+
+**Testing** — 11 new ML tests (`tests/test_aadhaar.py`: sign/verify round-trip, tamper
+detection, every decision rule, fingerprint) → **ML tests 105/105**. Verified **end-to-end
+over HTTP**: a generated QR image → read → signature-verified → `verified`; name mismatch →
+rejected. `tsc` + `next lint` clean.
+
+**Next:** Phase 18 — safe video calls (LiveKit + AI safety guard). **Built** — see above.
+
+---
+
+## Bug fixes (2026-12-07)
+
+- **Chat hydration error:** `Badge` rendered a `<div>`, which sat inside a `<p>` in the
+  chat header (invalid HTML → React hydration failure). `Badge` is now a `<span>`.
+  All main pages load with 0 console errors.
+- **Greetings flagged as dowry:** the legacy char-n-gram dowry model scored "hii" at 0.505
+  (just over 0.5): it had never seen a greeting, and "hi" also occurs inside Hinglish demand
+  words ("chahiye", "shaadi"). Added greeting/small-talk negatives to `dowry.py`, retrained
+  `models/dowry.joblib` (same split as `train.py`); "hii" now 0.20, real demands still caught.
+  Two regression tests added (`tests/test_safety.py`) → ML tests 81/81.
+- **LLM chat moderation (dowry / gift demands):** every chat message now goes through
+  rules → LLM judge → trained classifiers (`services/ml/llm_moderation.py`, `moderation.py`).
+  Explicit dowry terms are always flagged (the LLM can't clear them); otherwise the LLM
+  (temperature 0, 6 s timeout, JSON verdict, message fenced in `<message>` tags, verdict cache)
+  decides; if the LLM is off/slow/rate-limited, the classifiers decide as before. On 17
+  hand-picked messages: classifiers alone 11/17, full pipeline 17/17 (catches indirect asks
+  like "a 2BHK in Pune from your father…", clears "save money before the wedding").
+  Models now warm up at ML-service start (cold first call was ~22 s). `MODERATION_LLM=on|off`.
+  13 new tests (`tests/test_llm_moderation.py`, LLM mocked) → ML tests 94/94.
+
+---
+
+## Phase 16 — From app to research (answers the title with evidence) ✅ (in review)
+
+Driven by a "professor's evaluation": strong engineering, but no real data, a
+leaky classifier metric (F1 = 1.00), and SHAP promised but missing. Fixed:
+
+**RQ1–RQ4 · Hesitation survey + statistics** (`stats.py`, migration `0019`)
+- Survey v2: marriage-intention outcome, attention check, education/work/relationship
+  status, completion time, WhatsApp share. Seeded rows flagged `is_synthetic` and never
+  mixed with real data (DB trigger).
+- Quality filters → descriptives → Cronbach's α → KMO/Bartlett → EFA (varimax) →
+  Mann–Whitney / Kruskal–Wallis (Holm) → **logistic regression of intention to marry on
+  barriers (odds ratios, 95% CI)**. Live on `/research` with a Real / Synthetic switch.
+
+**Population "why" · Marriage Observatory** (`observatory.py`, `/observatory`)
+- Official NFHS-3/4/5 state data via the DHS Program API (`observatory_fetch.py`).
+- Findings: +1 SD women's secondary education ↔ **+1.40 yrs** median marriage age
+  (35 states after dropping the composite J&K-Ladakh row; p < .001, R² = .555); first
+  differences NFHS-4→5 +0.059 yrs / pp (p = .073, n.s.); two-way fixed effects
+  +0.31 yrs / 10 pp (p = .092, n.s.). Kerala marries earlier than
+  education predicts — education isn't the whole story.
+
+**Safe conversations NLP, done honestly** (`safety_nlp.py`)
+- 1,148 English + Hinglish messages / 70 templates with hard negatives; grouped CV by
+  template (no leakage) + 45 hand-written challenge messages.
+- Macro-F1 — rules 0.67 / **0.30** challenge; TF-IDF+LR 0.74 / 0.79; MiniLM+LR 0.65 / 0.78;
+  **ensemble 0.75 / 0.90 (deployed)**. Now catches indirect demands ("a Honda City would
+  be a nice gesture from your side"); "no dowry" never flagged.
+
+**Explainability** — exact linear SHAP for the reciprocal model (verified equal to the
+`shap` library), shown on every match card. A spurious feature (hard-clash count got a
+positive weight from synthetic data) was found via SHAP and removed.
+
+**Barrier tools** — Money Map (Monte Carlo, 4,000 futures, sensitivity levers), Soft
+start-up coach (Four Horsemen classifier + rewrite, also inside chat), Readiness Index
+check-ins with recommendations (removable barriers only; priorities respected).
+
+**RQ5 · Does it help?** — blind in-app study (AI vs random, text-only, SUS), readiness
+before/after, AIPW + encouragement-design estimators validated on simulated data
+(true −8.0 → AIPW −8.36 vs naive −10.55). Protocol: `docs/STUDY_PROTOCOL.md`.
+
+**Testing** — ML unit tests **94/94**; Phase 16 end-to-end **30/30** (pages, survey →
+analysis, readiness, money, tone, blind study, SHAP, feature logging; test data cleaned up).
+
+**Next:** collect ≥150 real survey responses + 20–30 study participants (calendar time),
+then write the Results chapter from `/research`.
+
+---
+
+## Phase 15 — Readiness Lab engines (partial; folded into Phase 16) ✅
+
+`readiness.py` (index, recommendations, AIPW, T-learner, encouragement/Wald,
+simulation), `money.py` (Monte Carlo), `coach.py` (premarital modules + Four Horsemen).
+Family Table mediator and the full Together Course are **future work** by design.
+
+---
+
 ## Phase 14 — Real-world hardening, Matching v3, UI/UX ✅ (in review)
 
 A full audit of the finished app found real bugs: privacy leaks, security holes,
@@ -297,6 +472,8 @@ drop-in upgrades.
 - `notebooks/01_matching_evaluation.ipynb` — **executed end-to-end**. Held-out
   (no-leakage) eval: hybrid best NDCG@5 (0.602) vs random 0.494; **exposure Gini
   0.356 → 0.111** after fairness re-rank; **Gale–Shapley stable (0 blocking pairs)**.
+  *Re-run 2026-12-06 on current models:* NDCG@5 random 0.506 / hybrid 0.568 /
+  reciprocal-only 0.576; exposure Gini 0.404 → 0.103 — these are the figures in the report.
 
 **How to run / test**
 - `pip install -r services/ml/requirements-train.txt`

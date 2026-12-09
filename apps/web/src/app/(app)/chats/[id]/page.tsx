@@ -26,7 +26,7 @@ export default async function ChatPage({ params }: { params: { id: string } }) {
   const match: any = Array.isArray(convo.match) ? convo.match[0] : convo.match;
   const otherId: string = match.user_a === user.id ? match.user_b : match.user_a;
 
-  const [{ data: me }, people, photos, { data: msgs }] = await Promise.all([
+  const [{ data: me }, people, photos, { data: msgs }, , { data: myBlock }] = await Promise.all([
     supabase.from("profiles").select("interests").eq("id", user.id).single(),
     getCards(supabase, [otherId]),
     getPhotos(supabase, [otherId]),
@@ -37,6 +37,12 @@ export default async function ChatPage({ params }: { params: { id: string } }) {
       .order("created_at")
       .limit(500),
     supabase.rpc("mark_conversation_read", { p_conversation: params.id }),
+    supabase
+      .from("blocks")
+      .select("blocked_id")
+      .eq("blocker_id", user.id)
+      .eq("blocked_id", otherId)
+      .maybeSingle(),
   ]);
 
   const other = people.get(otherId);
@@ -60,6 +66,7 @@ export default async function ChatPage({ params }: { params: { id: string } }) {
         initialStage={(convo.stage as Stage) ?? "light"}
         initialStatus={convo.status}
         closedByMe={convo.closed_by === user.id}
+        blockedByMe={!!myBlock}
         sharedInterests={shared}
         initialMessages={msgs ?? []}
       />

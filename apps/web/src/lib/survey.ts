@@ -26,6 +26,44 @@ export const SURVEY_QUESTIONS: SurveyQuestion[] = [
   { id: "exc1", dim: "exclusion", text: "Matrimony options don't include people like me." },
 ];
 
+// Outcome variables (what the barriers are used to PREDICT in the analysis).
+export const INTENT_ITEM = {
+  id: "intent_3y",
+  text: "I would like to be married within the next 3 years.",
+};
+export const WANT_MARRIAGE = [
+  { value: "yes", label: "Yes, someday" },
+  { value: "maybe", label: "Maybe / not sure" },
+  { value: "no", label: "No — and that's my choice" },
+  { value: "married", label: "I'm already married" },
+];
+export const RELATIONSHIP_STATUS = [
+  { value: "single", label: "Single" },
+  { value: "relationship", label: "In a relationship" },
+  { value: "engaged", label: "Engaged" },
+  { value: "married", label: "Married" },
+];
+export const EDUCATION = [
+  { value: "school", label: "School" },
+  { value: "ug", label: "Undergraduate" },
+  { value: "pg", label: "Postgraduate or higher" },
+];
+export const EMPLOYMENT = [
+  { value: "student", label: "Student" },
+  { value: "employed", label: "Employed" },
+  { value: "self_employed", label: "Self-employed" },
+  { value: "not_working", label: "Not working" },
+];
+
+// Attention check (data quality): responses that miss it are excluded.
+export const ATTENTION_ITEM = {
+  id: "attn",
+  text: "To show you're reading carefully, please select 4 for this statement.",
+  expected: 4,
+  insertAfter: 10,
+};
+export const SURVEY_VERSION = "2.0";
+
 export const AGE_GROUPS = [
   { value: "18-24", label: "18–24" },
   { value: "25-29", label: "25–29" },

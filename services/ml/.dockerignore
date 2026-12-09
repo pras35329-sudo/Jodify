@@ -1,8 +1,13 @@
-__pycache__/
-*.pyc
+# Keep the build context (and the image) small and free of secrets.
 .venv/
 venv/
-.env
+__pycache__/
+*.pyc
 .pytest_cache/
+.env
+.env.*
+models/
+data/
+*.ipynb
 .mypy_cache/
-tests/
+.ruff_cache/

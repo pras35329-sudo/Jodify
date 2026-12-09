@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { createClient } from "@/lib/supabase/client";
+import { LocalTime } from "@/components/local-time";
 
 type EventRow = {
   id: string;
@@ -23,6 +24,7 @@ type EventRow = {
   capacity: number | null;
   going_count: number;
   my_status: string | null;
+  creator_id: string;
 };
 
 const CATEGORIES = [
@@ -114,7 +116,7 @@ export function EventsClient({ meId, events: initial }: { meId: string; events: 
           </h2>
           <div className="grid gap-3 sm:grid-cols-2">
             {recommended.map((e) => (
-              <EventCard key={e.id} e={e} reason={reasons[e.id]} onRsvp={rsvp} onCancel={cancel} />
+              <EventCard key={e.id} e={e} meId={meId} reason={reasons[e.id]} onRsvp={rsvp} onCancel={cancel} />
             ))}
           </div>
         </div>
@@ -129,7 +131,7 @@ export function EventsClient({ meId, events: initial }: { meId: string; events: 
         ) : (
           <div className="grid gap-3 sm:grid-cols-2">
             {filtered.map((e) => (
-              <EventCard key={e.id} e={e} onRsvp={rsvp} onCancel={cancel} />
+              <EventCard key={e.id} e={e} meId={meId} onRsvp={rsvp} onCancel={cancel} />
             ))}
           </div>
         )}
@@ -140,17 +142,20 @@ export function EventsClient({ meId, events: initial }: { meId: string; events: 
 
 function EventCard({
   e,
+  meId,
   reason,
   onRsvp,
   onCancel,
 }: {
   e: EventRow;
+  meId: string;
   reason?: string;
   onRsvp: (id: string) => void;
   onCancel: (id: string) => void;
 }) {
   const full = e.capacity != null && e.going_count >= e.capacity;
   const joined = e.my_status === "going" || e.my_status === "waitlist";
+  const isCreator = e.creator_id === meId;
   return (
     <Card>
       <CardContent className="space-y-2 p-4">
@@ -167,7 +172,7 @@ function EventCard({
               {e.venue ? ` · ${e.venue}` : ""}
             </span>
           )}
-          {e.starts_at && <span>{new Date(e.starts_at).toLocaleString()}</span>}
+          {e.starts_at && <LocalTime iso={e.starts_at} kind="datetime" />}
           <span className="flex items-center gap-1">
             <Users className="h-3.5 w-3.5" /> {e.going_count}
             {e.capacity != null ? `/${e.capacity}` : ""}
@@ -189,8 +194,64 @@ function EventCard({
             </Button>
           )}
         </div>
+        {isCreator && <Attendees eventId={e.id} />}
       </CardContent>
     </Card>
+  );
+}
+
+/** Creator-only: who has RSVP'd to this event (RLS: rsvps_creator_select). */
+function Attendees({ eventId }: { eventId: string }) {
+  const supabase = createClient();
+  const [open, setOpen] = useState(false);
+  const [people, setPeople] = useState<{ name: string; status: string }[] | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  async function load() {
+    setOpen((v) => !v);
+    if (people) return;
+    setLoading(true);
+    // RLS lets the event creator read their event's rsvps.
+    const { data: rsvps } = await supabase
+      .from("rsvps")
+      .select("user_id, status")
+      .eq("event_id", eventId)
+      .in("status", ["going", "waitlist"]);
+    const ids = (rsvps ?? []).map((r: any) => r.user_id);
+    const { data: profs } = ids.length
+      ? await supabase.from("profiles").select("id, display_name").in("id", ids)
+      : { data: [] as any[] };
+    const nameOf = new Map((profs ?? []).map((p: any) => [p.id, p.display_name]));
+    setPeople(
+      (rsvps ?? []).map((r: any) => ({ name: nameOf.get(r.user_id) ?? "Someone", status: r.status })),
+    );
+    setLoading(false);
+  }
+
+  return (
+    <div className="border-t pt-2">
+      <button
+        type="button"
+        onClick={load}
+        className="flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+      >
+        <Users className="h-3.5 w-3.5" /> {open ? "Hide attendees" : "See who's coming (host)"}
+      </button>
+      {open && (
+        <div className="mt-2 space-y-1">
+          {loading && <p className="text-xs text-muted-foreground">Loading…</p>}
+          {people && people.length === 0 && (
+            <p className="text-xs text-muted-foreground">No RSVPs yet.</p>
+          )}
+          {people?.map((p, i) => (
+            <div key={i} className="flex items-center justify-between text-xs">
+              <span>{p.name}</span>
+              <Badge variant={p.status === "waitlist" ? "warning" : "success"}>{p.status}</Badge>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 

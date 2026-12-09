@@ -13,7 +13,7 @@ import os
 import threading
 import time
 from datetime import datetime
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from dotenv import load_dotenv
 
@@ -109,10 +109,81 @@ def _run_batch(dry_run: bool = False, budget: Optional[float] = None) -> dict:
         _batch_state["running"] = False
 
 
+def _warm_moderation() -> None:
+    """Load the chat-moderation models (MiniLM encoder, classifiers, Detoxify) once.
+
+    Cold, the first /moderate/text took ~20 s — longer than the web app waits —
+    so the first chat message after a restart was sent unchecked. Warming in a
+    background thread keeps /health instant and makes the first real message fast.
+    """
+    try:
+        import moderation
+
+        moderation.moderate_text("warm up", use_llm=False)
+    except Exception:  # never let warm-up take the service down
+        pass
+
+
+def purge_expired_aadhaar() -> dict:
+    """Delete Aadhaar uploads + extracted details once their 24 h window passes.
+
+    Keeps only result columns + the fingerprint (CLAUDE privacy). Safe to call
+    repeatedly; returns how many rows were purged.
+    """
+    import db
+
+    sb = db.service_client()
+    now = datetime.utcnow().isoformat()
+    rows = (
+        sb.table("aadhaar_checks")
+        .select("id, doc_path, selfie_path")
+        .eq("purged", False)
+        .lt("purge_at", now)
+        .limit(500)
+        .execute()
+        .data
+        or []
+    )
+    paths = [p for r in rows for p in (r.get("doc_path"), r.get("selfie_path")) if p]
+    if paths:
+        try:
+            sb.storage.from_("aadhaar-uploads").remove(paths)
+        except Exception:
+            pass  # still clear the DB columns below
+    for r in rows:
+        sb.table("aadhaar_checks").update(
+            {"extracted": None, "doc_path": None, "selfie_path": None, "purged": True}
+        ).eq("id", r["id"]).execute()
+    return {"purged": len(rows)}
+
+
+def _purge_loop() -> None:
+    while True:
+        try:
+            if os.getenv("SUPABASE_URL"):
+                purge_expired_aadhaar()
+        except Exception as exc:  # never kill the loop
+            logging.getLogger("uvicorn.error").warning("aadhaar purge failed: %r", exc)
+        time.sleep(60 * 60)  # hourly
+
+
+@app.post("/verify/aadhaar/purge", tags=["safety"])
+def verify_aadhaar_purge() -> dict:
+    """Manually run the 24 h purge (also runs hourly in the background)."""
+    try:
+        return purge_expired_aadhaar()
+    except RuntimeError as e:
+        raise HTTPException(status_code=503, detail=str(e))
+
+
 @app.on_event("startup")
 def _start_scheduler() -> None:
     if os.getenv("DISABLE_BATCH_SCHEDULER") != "1":
         threading.Thread(target=_batch_loop, name="daily-batch", daemon=True).start()
+    if os.getenv("DISABLE_MODERATION_WARMUP") != "1":
+        threading.Thread(target=_warm_moderation, name="moderation-warmup", daemon=True).start()
+    if os.getenv("DISABLE_AADHAAR_PURGE") != "1":
+        threading.Thread(target=_purge_loop, name="aadhaar-purge", daemon=True).start()
 
 
 class HealthResponse(BaseModel):
@@ -347,6 +418,66 @@ def verify_face(req: FaceVerifyRequest) -> dict:
     return faceverify.verify(req.selfie_base64, req.profile_base64)
 
 
+class AadhaarVerifyRequest(BaseModel):
+    doc_base64: str
+    doc_mime: str = "image/jpeg"
+    selfie_base64: str
+    profile_name: str
+    profile_dob: str                 # 'YYYY-MM-DD' from the profile
+    liveness_ok: bool = True         # a face was seen in the live camera capture
+
+
+@app.post("/verify/aadhaar", tags=["safety"])
+def verify_aadhaar(req: AadhaarVerifyRequest) -> dict:
+    """Automatic Aadhaar check (Phase 17).
+
+    Reads the Secure QR, verifies UIDAI's signature, matches name/DOB/age and the
+    QR photo against a live selfie, and returns a verdict plus a non-reversible
+    fingerprint. The web route then applies the one-account / blocklist checks.
+    No Aadhaar number is ever returned or stored.
+    """
+    import base64
+
+    import aadhaar
+
+    try:
+        doc_bytes = base64.b64decode(req.doc_base64)
+    except Exception:
+        return {"status": "rejected", "fail_reason": "bad_upload", "checks": {}}
+
+    qr_text = aadhaar.read_qr_text(doc_bytes, req.doc_mime)
+    if not qr_text:
+        return {"status": "rejected", "fail_reason": "bad_qr", "checks": {},
+                "message": "We couldn't read the Aadhaar QR. Upload a clearer photo or the PDF."}
+    try:
+        parsed = aadhaar.parse_secure_qr(qr_text)
+    except ValueError:
+        return {"status": "rejected", "fail_reason": "bad_qr", "checks": {},
+                "message": "That QR isn't a valid Aadhaar Secure QR."}
+
+    sig_valid = aadhaar.verify_signature(parsed["signed_blob"], parsed["signature"])
+    face_distance, liveness_seen = aadhaar.face_check(req.selfie_base64, parsed["photo"])
+    liveness_ok = req.liveness_ok and liveness_seen
+
+    status, reason, checks = aadhaar.decide(
+        signature_valid=sig_valid,
+        extracted=parsed["fields"],
+        profile_name=req.profile_name,
+        profile_dob=req.profile_dob,
+        face_distance=face_distance,
+        liveness_ok=liveness_ok,
+        require_face=os.getenv("AADHAAR_REQUIRE_FACE", "1") != "0",
+    )
+    f = parsed["fields"]
+    last4 = (f.get("reference_id", "")[:4]) or ""
+    fp = aadhaar.fingerprint(f.get("name", ""), f.get("dob", ""), f.get("gender", ""), last4)
+    # Minimal extracted set for the 24 h record (deleted by the purge job).
+    extracted = {"name": f.get("name", ""), "dob": f.get("dob", ""),
+                 "gender": f.get("gender", ""), "last4": last4}
+    return {"status": status, "fail_reason": reason, "checks": checks,
+            "fingerprint": fp, "extracted": extracted}
+
+
 class FraudRequest(BaseModel):
     bio_len: int = 0
     n_interests: int = 0
@@ -368,6 +499,57 @@ def fraud_score(req: FraudRequest) -> dict:
         return {"available": False, "reason": "fraud model not trained"}
     model = fraud.FraudModel.load(path)
     return model.score(fraud.features_from(req.model_dump()))
+
+
+class SpeechTextRequest(BaseModel):
+    text: str
+    use_llm: bool = False
+    use_muril: bool = True
+
+
+@app.post("/moderate/speech-text", tags=["safety"])
+def moderate_speech_text(req: SpeechTextRequest) -> dict:
+    """Abusive-speech check (EN/HI/MR) for the call guard — word list + MuRIL + LLM."""
+    import speech_safety
+
+    return speech_safety.classify(req.text, use_llm=req.use_llm, use_muril=req.use_muril)
+
+
+# ---------------------------------------------------------------------------
+# Video-call safety guard (Phase 18). The guard joins a LiveKit room and watches
+# both streams; start/stop are triggered by the web app when a call goes live.
+# Requires the `livekit` SDK + models (NudeNet, MediaPipe) — all lazy.
+# ---------------------------------------------------------------------------
+class GuardStartRequest(BaseModel):
+    call_id: str
+    room_name: str
+    user_a: str
+    user_b: str
+
+
+@app.post("/guard/start", tags=["safety"])
+async def guard_start(req: GuardStartRequest) -> dict:
+    """Launch the AI safety guard for a live call (fire-and-forget)."""
+    try:
+        from guard import worker
+
+        started = await worker.start_guard(req.call_id, req.room_name, req.user_a, req.user_b)
+    except Exception as e:  # livekit/config missing → caller must refuse to connect
+        raise HTTPException(status_code=503, detail=f"guard unavailable: {e}")
+    return {"started": started}
+
+
+class GuardStopRequest(BaseModel):
+    call_id: str
+
+
+@app.post("/guard/stop", tags=["safety"])
+async def guard_stop(req: GuardStopRequest) -> dict:
+    try:
+        from guard import worker
+    except Exception:
+        return {"stopped": False}
+    return {"stopped": await worker.stop_guard(req.call_id)}
 
 
 # ---------------------------------------------------------------------------
@@ -511,6 +693,22 @@ class UserRequest(BaseModel):
     user_id: str
 
 
+class CardsRequest(BaseModel):
+    user_id: str
+    candidate_ids: List[str] = Field(default_factory=list, max_length=60)
+
+
+@app.post("/cards", tags=["matching"])
+def cards(req: CardsRequest) -> dict:
+    """Explainable match cards for specific people (e.g. those who liked you)."""
+    try:
+        import matching
+
+        return {"cards": matching.pair_cards(req.user_id, req.candidate_ids)}
+    except RuntimeError as e:
+        raise HTTPException(status_code=503, detail=str(e))
+
+
 @app.post("/embed/user", tags=["matching"])
 def embed_user(req: UserRequest) -> dict:
     """Recompute one user's profile embedding (onboarding finish / profile save)."""
@@ -558,6 +756,102 @@ def train_cf() -> dict:
         return matching.train_cf_from_db()
     except RuntimeError as e:
         raise HTTPException(status_code=503, detail=str(e))
+
+
+# --- Phase 15/16: research study, readiness, money, coach, observatory -------
+class ResponsesRequest(BaseModel):
+    responses: List[dict] = Field(default_factory=list)
+
+
+@app.post("/research/study", tags=["research"])
+def research_study(req: ResponsesRequest) -> dict:
+    """Full survey analysis: quality filters, descriptives, Cronbach's α,
+    KMO/Bartlett + EFA, group differences (Holm-corrected), intention model."""
+    import stats
+
+    return stats.survey_report(req.responses)
+
+
+class ReadinessScoreRequest(BaseModel):
+    answers: Dict[str, int]
+    used_features: List[str] = Field(default_factory=list)
+
+
+@app.post("/readiness/score", tags=["readiness"])
+def readiness_score(req: ReadinessScoreRequest) -> dict:
+    import readiness
+
+    s = readiness.score(req.answers)
+    return {**s, "recommendations": readiness.recommend(s, req.used_features), "labels": readiness.LABELS}
+
+
+class PairsRequest(BaseModel):
+    pairs: List[List[float]] = Field(default_factory=list)
+
+
+@app.post("/readiness/change", tags=["readiness"])
+def readiness_change(req: PairsRequest) -> dict:
+    import stats
+
+    return stats.readiness_change([(p[0], p[1]) for p in req.pairs if len(p) == 2])
+
+
+@app.get("/readiness/validation", tags=["readiness"])
+def readiness_validation() -> dict:
+    """Shows the causal estimators recover a KNOWN effect on simulated data
+    (true effect −8 points) — evidence the method works before real data exists."""
+    import readiness
+
+    p = readiness.simulate_panel(n=3000, true_effect=-8.0)
+    return {"true_effect": -8.0, **readiness.analyze(p["y"], p["d"], p["X"], z=p["z"], baseline=p["baseline"])}
+
+
+@app.post("/money/simulate", tags=["money"])
+def money_simulate(plan: dict) -> dict:
+    import money
+
+    try:
+        return money.run(plan)
+    except (ValueError, TypeError) as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
+
+class ToneRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=2000)
+    rewrite: bool = True
+
+
+@app.post("/coach/tone", tags=["coach"])
+def coach_tone(req: ToneRequest) -> dict:
+    import coach
+
+    return coach.rewrite(req.text) if req.rewrite else coach.analyze_tone(req.text)
+
+
+_observatory_cache: dict = {}
+
+
+@app.get("/observatory", tags=["research"])
+def observatory_report() -> dict:
+    """NFHS-3/4/5 state analysis (official DHS data): trend, cross-section,
+    first differences, two-way fixed effects."""
+    if not _observatory_cache:
+        import observatory
+
+        _observatory_cache.update(observatory.report())
+    return _observatory_cache
+
+
+@app.get("/safety/eval", tags=["safety"])
+def safety_eval() -> dict:
+    """Honest evaluation of the dowry/scam/toxicity models (grouped CV + challenge set)."""
+    import json as _json
+
+    path = os.path.join(os.path.dirname(__file__), "models", "safety_nlp_eval.json")
+    if not os.path.exists(path):
+        raise HTTPException(status_code=404, detail="Run python train.py first.")
+    with open(path, encoding="utf-8") as f:
+        return _json.load(f)
 
 
 class DemoReactRequest(BaseModel):

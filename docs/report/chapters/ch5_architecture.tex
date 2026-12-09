@@ -1,0 +1,276 @@
+% =====================================================================
+\chapter{System Architecture and Implementation}
+\label{ch:arch}
+% =====================================================================
+
+\ProjectShort{} has three tiers: a Next.js web application, a Supabase back end (Postgres, authentication, storage and realtime), and a Python FastAPI machine-learning service. The browser never calls the ML service directly; the web application's server routes call it with a secret service key.
+
+\section{Architecture}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\small,
+  box/.style={draw, thick, rounded corners, align=center, minimum height=1cm, inner sep=5pt},
+  sub/.style={draw, rounded corners, fill=white, align=center, font=\footnotesize, minimum height=0.7cm, inner sep=3pt},
+  arr/.style={-{Stealth[length=2.4mm]}, thick},
+  lbl/.style={font=\footnotesize\itshape, fill=white, inner sep=1pt}
+]
+% User
+\node[box, fill=gray!10, minimum width=3cm] (user) at (0,0) {User's browser\\(mobile-first web)};
+
+% Web app
+\node[box, fill=blue!8, minimum width=12.5cm, minimum height=2.1cm] (web) at (0,-2.6) {};
+\node[anchor=north west, font=\small\bfseries] at (web.north west) {Next.js 14 web app (Vercel)};
+\node[sub] (pages) at (-4.3,-2.85) {Pages \& UI\\(React, Tailwind)};
+\node[sub] (api) at (-0.9,-2.85) {Server API routes\\(auth checks)};
+\node[sub] (rt) at (2.6,-2.85) {Realtime chat\\client};
+\node[sub] (mw) at (5.2,-2.85) {Middleware\\(sessions)};
+
+% Supabase
+\node[box, fill=green!8, minimum width=6.3cm, minimum height=2.6cm] (sb) at (-3.1,-6.0) {};
+\node[anchor=north west, font=\small\bfseries] at (sb.north west) {Supabase};
+\node[sub] (pg) at (-4.6,-6.1) {Postgres + pgvector\\RLS policies};
+\node[sub] (auth) at (-1.6,-5.75) {Auth (OTP,\\Google)};
+\node[sub] (st) at (-1.6,-6.65) {Storage\\(photos)};
+\node[sub] (rts) at (-4.6,-6.95) {Realtime};
+
+% ML service
+\node[box, fill=orange!10, minimum width=5.8cm, minimum height=2.6cm] (ml) at (3.35,-6.0) {};
+\node[anchor=north west, font=\small\bfseries] at (ml.north west) {FastAPI ML service (HF Spaces)};
+\node[sub, text width=2.4cm] (m1) at (1.9,-6.15) {Embeddings\\Scoring \& batch\\SHAP};
+\node[sub, text width=2.4cm] (m2) at (4.8,-6.15) {Moderation\\Verification\\Research stats};
+
+% LLM
+\node[box, fill=purple!8, minimum width=4.2cm] (llm) at (3.35,-8.6) {LLM provider\\(Groq / Gemini / Ollama)};
+
+% Arrows
+\draw[arr] (user) -- node[lbl, right] {HTTPS} (web.north);
+\draw[arr] ([xshift=-1cm]web.south) -- node[lbl, left] {SQL, RPC} ([xshift=2.1cm]sb.north);
+\draw[arr] ([xshift=2.2cm]web.south) -- node[lbl, right] {X-Service-Key} ([xshift=-0.8cm]ml.north);
+\draw[arr] (ml.west) -- (sb.east);
+\draw[arr] (ml.south) -- (llm.north);
+\end{tikzpicture}
+\caption{System architecture of \ProjectShort}
+\label{fig:arch}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{Web application} (Next.js 14, TypeScript, Tailwind CSS, shadcn/ui): pages, server-side API routes and the realtime chat client. Hosted on Vercel.
+  \item \textbf{Supabase}: Postgres with the pgvector extension stores profiles, answers, embeddings, likes, matches, messages and survey responses. Supabase Auth handles email one-time passwords and Google sign-in, Storage holds photos, and Realtime pushes new messages to the chat. Row-level security (RLS) restricts every table so users can read only what they are allowed to.
+  \item \textbf{ML service} (Python 3.11, FastAPI): embeddings, scoring, the daily batch, explanations, moderation, verification, fraud scoring, research statistics and the observatory. Every endpoint requires an \texttt{X-Service-Key} header. Hosted on Hugging Face Spaces in Docker.
+  \item \textbf{LLM provider}: a provider-agnostic wrapper calls the Groq or Gemini free tiers, or a local Ollama model, selected by the \texttt{LLM\_PROVIDER} setting, with automatic fallback. It writes explanation sentences, simulations, talking points and profile suggestions.
+\end{itemize}
+
+\section{Daily matching pipeline}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\small,
+  step/.style={draw, thick, rounded corners, fill=blue!6, text width=3.6cm, align=center, minimum height=1.15cm},
+  note/.style={font=\footnotesize, text width=4.6cm, align=left},
+  arr/.style={-{Stealth[length=2.4mm]}, thick}
+]
+\node[step] (s1) at (0,0)     {\textbf{1. Hard filters} (SQL)};
+\node[step] (s2) at (0,-1.6)  {\textbf{2. Candidates}\\top-40 by embedding};
+\node[step] (s3) at (0,-3.2)  {\textbf{3. Compatibility} $C(a,b)$};
+\node[step] (s4) at (0,-4.8)  {\textbf{4. Reciprocal} $R(a,b)$};
+\node[step] (s5) at (0,-6.4)  {\textbf{5. Collaborative} filtering};
+\node[step] (s6) at (0,-8.0)  {\textbf{6. Hybrid relevance}};
+\node[step, fill=orange!12] (s7) at (0,-9.6) {\textbf{7. Daily batch} (ECDA)};
+\node[step, fill=green!10] (s8) at (0,-11.2) {\textbf{8. Explained cards}\\(max 5 per user)};
+
+\foreach \a/\b in {s1/s2,s2/s3,s3/s4,s4/s5,s5/s6,s6/s7,s7/s8} { \draw[arr] (\a) -- (\b); }
+
+\node[note, right=0.8cm of s1] {mutual gender interest, age, timeline, kids, blocks, discreet mode};
+\node[note, right=0.8cm of s2] {cosine similarity, pgvector, MiniLM 384-d};
+\node[note, right=0.8cm of s3] {8 weighted components, clash penalty};
+\node[note, right=0.8cm of s4] {harmonic mean of $P(a\to b)$, $P(b\to a)$; observed like $=1$};
+\node[note, right=0.8cm of s5] {TruncatedSVD on the like matrix};
+\node[note, right=0.8cm of s6] {$0.50\,C + 0.35\,R + 0.15\,CF$};
+\node[note, right=0.8cm of s7] {capacity 5 per viewer; budget 2.5 expected likes per receiver};
+\node[note, right=0.8cm of s8] {SHAP drivers, Blueprint view, LLM summary};
+\end{tikzpicture}
+\caption{Daily matching pipeline}
+\label{fig:pipeline}
+\end{figure}
+
+\begin{enumerate}
+  \item \textbf{Hard filters (SQL).} Each person's ``interested in'' setting must include the other's gender; age ranges must overlap; timelines and kids preferences must be compatible; blocked users and discreet-mode rules are respected; people already liked or passed are removed.
+  \item \textbf{Candidate generation.} The 40 nearest profiles by cosine similarity of 384-dimension MiniLM embeddings, using a pgvector index.
+  \item \textbf{Compatibility score} for each pair (Section~\ref{sec:compat}).
+  \item \textbf{Reciprocal score} from the like model in both directions (Section~\ref{sec:recip}). If a candidate has already liked the user, that direction is set to 1.
+  \item \textbf{Collaborative filtering} from past likes (TruncatedSVD on the like matrix), used only when the model knows both users.
+  \item \textbf{Hybrid relevance} $= 0.50\,C + 0.35\,R + 0.15\,CF$, renormalised over the signals that are available.
+  \item \textbf{Daily batch.} Exposure-constrained deferred acceptance (Section~\ref{sec:ecda}) assigns at most five profiles to each user.
+  \item \textbf{Explanation.} SHAP drivers and Blueprint agreements are attached to each card, and the LLM phrases a one-line summary.
+\end{enumerate}
+
+For a single user's on-demand list, MMR re-ranking ($\lambda = 0.75$) with an exposure penalty is used instead of step 7.
+
+\section{Compatibility score}
+\label{sec:compat}
+
+Each component $c_k(a,b)$ is a number between 0 and 1. The overall score is a weighted mean of the available components, multiplied by 0.85 for each serious clash on an important Blueprint question:
+\begin{equation}
+C(a,b) \;=\; 0.85^{\,h(a,b)} \cdot \frac{\sum_k w_k\, c_k(a,b)}{\sum_k w_k}
+\end{equation}
+where $w_k$ is the weight of component $k$ (Table~\ref{tab:weights}) and $h(a,b)$ is the number of \emph{hard clashes}: Blueprint questions of importance 0.8 or more on which the two answers have compatibility 0.2 or less. The sums run over the components available for that pair (for example, bio similarity is skipped if a user has no bio).
+
+\begin{table}[H]
+\centering
+\caption{Compatibility components and weights}
+\label{tab:weights}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.2cm} c >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Component} & \textbf{Weight} & \textbf{How it is computed} \\
+\midrule
+Life Blueprint & 0.24 & Importance-weighted mean of per-question compatibility (career 1.0, living arrangement 0.9, care of parents 0.9, chores 0.8, finances 0.7, relocation 0.6, surname 0.3) \\
+Life goals & 0.14 & Ordinal distance between timelines; kids (``want'' vs ``don't want'' scores 0); relationship intent \\
+Bio similarity & 0.14 & Cosine similarity of MiniLM bio embeddings \\
+Interests & 0.12 & IDF-weighted overlap, so a rare shared interest counts more than a common one \\
+Values & 0.10 & Overlap of chosen life values \\
+Financial habits & 0.10 & Saver/spender, comfort with debt, wedding budget \\
+Conflict style & 0.10 & Score for each pair of styles, based on Gottman's five-type study \cite{gottman1993} \\
+Personality & 0.06 & Weighted Big Five similarity; kept small because similarity predicts little \cite{dyrenforth2010} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Reciprocal like model}
+\label{sec:recip}
+
+A logistic-regression classifier estimates $P(a \to b)$, the probability that $a$ likes $b$, from eleven pairwise features. The same model, with the roles swapped, gives $P(b \to a)$. The two are combined with a harmonic mean, which is low whenever either side is unlikely to be interested:
+\begin{equation}
+R(a,b) \;=\; \frac{2\,P(a \to b)\,P(b \to a)}{P(a \to b) + P(b \to a)}
+\end{equation}
+
+\begin{table}[H]
+\centering
+\caption{Reciprocal model: features and training configuration}
+\label{tab:recipconfig}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.2cm} X}
+\toprule
+Item & Value \\
+\midrule
+Features (11) & Blueprint, values, personality, interests, financial, conflict, bio similarity, life goals, age gap (capped at 15 years), same city, popularity of the target \\
+Model & scikit-learn \texttt{LogisticRegression}, \texttt{max\_iter = 1000}, \texttt{class\_weight = "balanced"} \\
+Training data & 118,640 simulated interactions (34,720 likes and 83,920 passes) among 3,000 synthetic users \\
+Split & 80\% train, 20\% test, stratified, \texttt{random\_state = 42} \\
+Test ROC-AUC & 0.646 \\
+Explanation & Exact linear SHAP values, using the training-set feature means \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Caste, religion and appearance are not features. A ``number of hard clashes'' feature was tried and removed because it learned a \emph{positive} coefficient, an artefact of the synthetic data; clashes are penalised in the compatibility score instead, where the direction is fixed.
+
+\subsection*{Explaining a match with SHAP}
+
+For a linear model $f(x) = \beta_0 + \beta^\top x$ with independent features, the SHAP value of feature $i$ has an exact form \cite{lundberg2017}:
+\begin{equation}
+\phi_i \;=\; \beta_i \left( x_i - \mathbb{E}[x_i] \right), \qquad \sum_i \phi_i = f(x) - \mathbb{E}[f(x)]
+\end{equation}
+so every unit of the pair's log-odds is attributed to a feature. Our implementation gives the same values as the \texttt{shap} library's \texttt{LinearExplainer} (checked by an automated test). The match card shows the four largest contributions across both directions, in plain words such as ``you agree on careers after marriage''.
+
+\section{Daily batch: exposure-constrained deferred acceptance}
+\label{sec:ecda}
+
+\begin{algorithm}[H]
+\caption{Daily batch (simplified from Sekiya et al.\ \cite{sekiya2026})}
+\label{alg:ecda}
+\begin{algorithmic}[1]
+\Require directed candidate pairs $(u,v)$ with $P(u\to v)$ and $P(v\to u)$; capacity $K=5$; receiver budget $B=2.5$
+\Ensure $\mathit{batch}[u]$, a list of at most $K$ profiles for every user $u$
+\ForAll{pairs $(u,v)$}
+  \State $\delta(u,v) \gets P(u\to v)\cdot P(v\to u)$ \Comment{probability of a mutual match}
+\EndFor
+\State sort all pairs by $\delta$ in descending order
+\ForAll{$(u,v)$ in sorted order}
+  \If{$|\mathit{batch}[u]| < K$ \textbf{and} $\mathit{load}[v] + P(u\to v) \le B$}
+    \State append $v$ to $\mathit{batch}[u]$
+    \State $\mathit{load}[v] \gets \mathit{load}[v] + P(u\to v)$ \Comment{expected likes $v$ will receive}
+  \EndIf
+\EndFor
+\State \textbf{fill pass:} repeat the loop with budget $2B$ for users who still have empty slots
+\State \Return $\mathit{batch}$
+\end{algorithmic}
+\end{algorithm}
+
+Because pairs are \emph{directed}, the method does not need a ``men versus women'' split, so it works for LGBTQ+ users. Classic Gale--Shapley assumes two sides; we use it in the evaluation notebook as a stability check, where \texttt{is\_stable()} confirms that there are no blocking pairs.
+
+\section{Trust and safety models}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\small,
+  box/.style={draw, thick, rounded corners, fill=blue!6, align=center, minimum height=1cm, text width=2.5cm},
+  dec/.style={draw, thick, diamond, aspect=2, fill=yellow!15, align=center, inner sep=1pt, font=\footnotesize},
+  arr/.style={-{Stealth[length=2.4mm]}, thick}
+]
+\node[box] (msg) at (0,0) {Message sent};
+\node[box, text width=5.6cm] (score) at (0,-1.6) {Score: rules (high precision) + TF-IDF/MiniLM ensemble + Detoxify};
+\node[dec] (guard) at (0,-3.5) {Message rejects\\dowry?};
+\node[dec] (flag) at (0,-5.7) {Rule hit or\\$p \ge 0.6$?};
+\node[box, fill=green!10] (ok) at (6.6,-3.5) {Delivered normally};
+\node[box, fill=red!10, text width=5cm] (warn) at (0,-7.9) {Delivered with a private warning to the recipient, report button and legal information card};
+\node[box, fill=orange!10] (queue) at (6.6,-7.9) {Admin moderation queue};
+
+\draw[arr] (msg) -- (score);
+\draw[arr] (score) -- (guard);
+\draw[arr] (guard) -- node[above, font=\footnotesize] {yes (anti-dowry guard)} (ok);
+\draw[arr] (guard) -- node[right, font=\footnotesize] {no} (flag);
+\draw[arr] (flag.east) -| node[pos=0.25, above, font=\footnotesize] {no} (ok.south);
+\draw[arr] (flag) -- node[right, font=\footnotesize] {yes} (warn);
+\draw[arr] (warn) -- node[above, font=\footnotesize] {if severe} (queue);
+\end{tikzpicture}
+\caption{Chat message moderation flow}
+\label{fig:moderation}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{Chat text.} A soft-voting ensemble of TF-IDF + logistic regression and MiniLM embeddings + logistic regression classifies each message as \emph{safe}, \emph{dowry demand}, \emph{scam} or \emph{toxic}. Rules add a high-precision check, and an ``anti-dowry guard'' stops messages that \emph{reject} dowry (``we don't want any dowry'') from being flagged. A message is flagged when the model's probability is at least 0.6.
+  \item \textbf{Images.} NudeNet screens photos for nudity; DeepFace compares a live selfie with profile photos for the verified badge.
+  \item \textbf{Fake profiles.} An IsolationForest scores profiles on completeness and behaviour, for example liking everyone and never replying.
+\end{itemize}
+
+\section{Data model and security}
+
+\begin{itemize}
+  \item Nineteen SQL migrations define the schema: profiles, identity and preferences, questionnaire answers, Blueprints, embeddings, interactions, matches, conversations, messages, reports, verifications, family links, events, RSVPs, couple check-ins, the moderation queue, survey responses, readiness check-ins, feature-usage events and study sessions.
+  \item Every table has row-level security. Sensitive operations (liking, accepting, logging feature use) run through \texttt{SECURITY DEFINER} database functions that check the caller's identity.
+  \item Chat is possible only between mutually matched users.
+  \item Survey responses are anonymous: no name, email, phone number or IP address is stored, and responses are not linked to accounts. A database trigger keeps synthetic rows out of real results.
+  \item Secrets are kept in environment files that are never committed to the repository.
+\end{itemize}
+
+\section{Technology stack}
+
+\begin{table}[H]
+\centering
+\caption{Technology stack (all free or open source)}
+\label{tab:stack}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.2cm} X}
+\toprule
+Layer & Technology \\
+\midrule
+Front end & Next.js 14 (App Router), TypeScript, Tailwind CSS, shadcn/ui, Recharts \\
+Back end & Supabase: Postgres + pgvector, Auth, Storage, Realtime, row-level security \\
+ML service & Python 3.11, FastAPI, scikit-learn, statsmodels, SciPy, NumPy \\
+Embeddings & sentence-transformers \texttt{all-MiniLM-L6-v2} (384 dimensions) \\
+Explainability & Exact linear SHAP, validated against the \texttt{shap} library \\
+Safety & Detoxify, NudeNet, DeepFace, IsolationForest \\
+Language model & Groq or Gemini free tiers; Ollama for local models \\
+Hosting & Vercel, Hugging Face Spaces, Supabase free tier \\
+Testing & pytest (ML service), TypeScript type checks and ESLint (web), end-to-end scripts \\
+\bottomrule
+\end{tabularx}
+\end{table}

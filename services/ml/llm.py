@@ -29,9 +29,9 @@ def _provider() -> str:
 
 
 _PROVIDERS = {
-    "gemini": lambda s, u, n: _gemini(s, u, n),
-    "groq": lambda s, u, n: _groq(s, u, n),
-    "ollama": lambda s, u, n: _ollama(s, u, n),
+    "gemini": lambda s, u, n, t, to: _gemini(s, u, n, t, to),
+    "groq": lambda s, u, n, t, to: _groq(s, u, n, t, to),
+    "ollama": lambda s, u, n, t, to: _ollama(s, u, n, t, to),
 }
 
 
@@ -50,23 +50,27 @@ def _chain() -> List[str]:
     return chain
 
 
-def generate(system: str, user: str, max_tokens: int = 320) -> str:
+def generate(system: str, user: str, max_tokens: int = 320,
+             temperature: float = 0.7, timeout: Optional[float] = None) -> str:
     """Return a completion string, or raise LLMUnavailable.
 
     Kept synchronous: FastAPI runs sync handlers in a threadpool, and this
     keeps the provider branches easy to read for the viva.
+    `temperature=0` + a short `timeout` suit classification (chat moderation);
+    the defaults suit the creative features (bios, simulator, talking points).
     """
     errors: List[str] = []
     for name in _chain():
         try:
-            return _PROVIDERS[name](system, user, max_tokens)
+            return _PROVIDERS[name](system, user, max_tokens, temperature, timeout)
         except LLMUnavailable as exc:
             errors.append(f"{name}: {exc}")
     raise LLMUnavailable("; ".join(errors) or f"No LLM provider configured (LLM_PROVIDER={_provider()!r}).")
 
 
 # --- Gemini ----------------------------------------------------------------
-def _gemini(system: str, user: str, max_tokens: int) -> str:
+def _gemini(system: str, user: str, max_tokens: int,
+            temperature: float = 0.7, timeout: Optional[float] = None) -> str:
     key = os.getenv("GEMINI_API_KEY", "").strip()
     if not key:
         raise LLMUnavailable("GEMINI_API_KEY not set.")
@@ -81,10 +85,10 @@ def _gemini(system: str, user: str, max_tokens: int) -> str:
         "contents": [{"role": "user", "parts": [{"text": user}]}],
         # Current Flash models "think" first, and thinking tokens count against
         # maxOutputTokens — give the visible answer headroom.
-        "generationConfig": {"maxOutputTokens": max_tokens + 1024, "temperature": 0.7},
+        "generationConfig": {"maxOutputTokens": max_tokens + 1024, "temperature": temperature},
     }
     try:
-        with httpx.Client(timeout=DEFAULT_TIMEOUT) as client:
+        with httpx.Client(timeout=timeout or DEFAULT_TIMEOUT) as client:
             r = client.post(url, params={"key": key}, json=payload)
             r.raise_for_status()
             data = r.json()
@@ -98,7 +102,8 @@ def _gemini(system: str, user: str, max_tokens: int) -> str:
 
 
 # --- Groq (OpenAI-compatible) ----------------------------------------------
-def _groq(system: str, user: str, max_tokens: int) -> str:
+def _groq(system: str, user: str, max_tokens: int,
+          temperature: float = 0.7, timeout: Optional[float] = None) -> str:
     key = os.getenv("GROQ_API_KEY", "").strip()
     if not key:
         raise LLMUnavailable("GROQ_API_KEY not set.")
@@ -110,7 +115,7 @@ def _groq(system: str, user: str, max_tokens: int) -> str:
             {"role": "user", "content": user},
         ],
         "max_tokens": max_tokens,
-        "temperature": 0.7,
+        "temperature": temperature,
     }
     # gpt-oss models reason before answering, and those hidden reasoning tokens
     # are drawn from the same max_tokens budget — so keep reasoning minimal and
@@ -119,7 +124,7 @@ def _groq(system: str, user: str, max_tokens: int) -> str:
         payload["reasoning_effort"] = "low"
         payload["max_tokens"] = max_tokens + 512
     try:
-        with httpx.Client(timeout=DEFAULT_TIMEOUT) as client:
+        with httpx.Client(timeout=timeout or DEFAULT_TIMEOUT) as client:
             r = client.post(
                 "https://api.groq.com/openai/v1/chat/completions",
                 headers={"Authorization": f"Bearer {key}"},
@@ -136,17 +141,18 @@ def _groq(system: str, user: str, max_tokens: int) -> str:
 
 
 # --- Ollama (local) --------------------------------------------------------
-def _ollama(system: str, user: str, max_tokens: int) -> str:
+def _ollama(system: str, user: str, max_tokens: int,
+            temperature: float = 0.7, timeout: Optional[float] = None) -> str:
     base = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434").rstrip("/")
     model = os.getenv("OLLAMA_MODEL", "qwen2.5:3b")
     try:
-        with httpx.Client(timeout=max(DEFAULT_TIMEOUT, 60.0)) as client:
+        with httpx.Client(timeout=timeout or 60.0) as client:
             r = client.post(
                 f"{base}/api/chat",
                 json={
                     "model": model,
                     "stream": False,
-                    "options": {"num_predict": max_tokens, "temperature": 0.7},
+                    "options": {"num_predict": max_tokens, "temperature": temperature},
                     "messages": [
                         {"role": "system", "content": system},
                         {"role": "user", "content": user},

@@ -1,20 +1,36 @@
-# Jodify ML service — container for Hugging Face Spaces (Docker SDK) or Render.
-# HF Spaces expects the app on port 7860.
+# Jodify ML service — Hugging Face Spaces (Docker SDK), core-only build.
+#
+# "Core" = matching, moderation, coach, simulator, readiness, research and
+# Aadhaar Secure-QR verification. The heavy optional extras (sentence-transformers
+# embeddings, the LiveKit video guard, mediapipe, nudenet, deepface) are NOT
+# installed here — the code imports them lazily and degrades gracefully, so the
+# image stays small and builds fast on the free tier.
+#
+# HF Spaces serves the port declared as `app_port` in README.md (7860).
+
 FROM python:3.11-slim
 
-ENV PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1 \
-    PORT=7860
+# Run as the non-root user Hugging Face expects (uid 1000) with a writable home.
+RUN useradd -m -u 1000 user
+ENV HOME=/home/user \
+    PATH=/home/user/.local/bin:$PATH \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    HF_HOME=/home/user/.cache
 
-WORKDIR /app
+WORKDIR /home/user/app
 
-# Install deps first for better layer caching.
-COPY requirements.txt .
+# Install deps first for layer caching. All core deps ship manylinux wheels, so
+# no compiler is needed.
+COPY --chown=user requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY . .
+# App code (owned by the runtime user).
+COPY --chown=user . .
 
+USER user
 EXPOSE 7860
 
-# Shell form so ${PORT} is expanded at runtime.
-CMD uvicorn main:app --host 0.0.0.0 --port ${PORT}
+# Respect $PORT if the platform sets one, else HF's default 7860. Shell form so
+# the variable expands.
+CMD ["sh", "-c", "uvicorn main:app --host 0.0.0.0 --port ${PORT:-7860}"]

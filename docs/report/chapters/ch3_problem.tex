@@ -1,0 +1,73 @@
+% =====================================================================
+\chapter{Problem Statement, Elaboration and Objectives}
+\label{ch:problem}
+% =====================================================================
+
+\section{Problem statement}
+
+\begin{center}
+\begin{minipage}{0.9\textwidth}
+\itshape
+Why do younger generations avoid commitments and marriage, and how can a technology platform reduce the barriers for those who do want a life partner?
+\end{minipage}
+\end{center}
+
+\section{Elaboration}
+
+Our survey showed that the problem is \textbf{delay, not rejection}. Respondents were not afraid of marriage itself; they were waiting because of four barriers. Each barrier becomes a concrete technical requirement.
+
+\subsection{Less options}
+Young people meet few potential partners who share their values and plans. Family and community networks are narrow, and existing sites filter by caste and religion, which shrinks the pool further. LGBTQ+ people are often excluded altogether.
+
+\textit{Requirement:} a larger, inclusive candidate pool, and ranking that finds good matches beyond the obvious ones, including people who have already shown interest.
+
+\subsection{Introvertness}
+Many respondents find it hard to start a conversation or present themselves. Swipe apps reward confident self-promotion and quick replies, which puts introverts at a disadvantage.
+
+\textit{Requirement:} low-pressure ways to begin: a small daily batch, conversation prompts drawn from shared interests, a gradual progression from light topics to deeper ones, help with writing a profile, and small group meetups.
+
+\subsection{Compatibility issue}
+People worry about discovering serious differences only after marriage: whether both partners will work, where they will live, how chores and money will be shared, how parents will be cared for, and how disagreements will be handled. Matrimony profiles do not capture these expectations.
+
+\textit{Requirement:} collect these expectations explicitly, score agreement between two people, predict mutual interest, and explain each match so that users can see agreements and clashes before investing time.
+
+\subsection{Commitment fear}
+People hesitate to commit before they feel ready financially, emotionally or professionally. Platforms that create urgency make this worse.
+
+\textit{Requirement:} respect each person's timeline, let people explore safely, help them rehearse a shared future, and measure readiness so that they can see it change.
+
+\subsection{Cross-cutting needs}
+Two needs apply to all four reasons. Users must feel \textbf{safe}: fake profiles, scams and dowry demands drive people away. And the system must be \textbf{fair}: it must not rank people by caste, religion or appearance, and it must not show the same few popular profiles to everyone.
+
+\section{Objectives}
+
+\begin{table}[H]
+\centering
+\caption{Project objectives and how each is measured}
+\label{tab:objectives}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{5.4cm}}
+\toprule
+\textbf{No.} & \textbf{Objective} & \textbf{Measure} \\
+\midrule
+O1 & Identify why young people delay marriage, using a survey and national data & Survey statistics (\S\ref{sec:survey}); NFHS regressions (\S\ref{sec:nfhs}) \\
+O2 & Build a reciprocal matching engine that scores both directions of interest & ROC-AUC of the like model; NDCG@5 against baselines (\S\ref{sec:matching}) \\
+O3 & Limit choice overload while spreading attention fairly & At most 5 matches a day; Gini of exposure and of likes (\S\ref{sec:fairness}) \\
+O4 & Explain every match & SHAP drivers and Blueprint comparison on every card (\S\ref{sec:xai}) \\
+O5 & Support introverted users & Guided stages, AI prompts, tone coach and meetups in the app \\
+O6 & Support users who fear commitment & Timeline matching, Readiness Index, Future Together simulator, Money Map \\
+O7 & Keep users safe & Macro-F1 of the chat safety classifier (\S\ref{sec:safety}) \\
+O8 & Stay inclusive and fair & All genders and orientations supported; caste, religion and skin tone not used in ranking \\
+O9 & Use only free tools & Every service runs on free tiers or open-source models \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Constraints}
+
+\begin{itemize}
+  \item \textbf{Data.} No real Indian matchmaking dataset is publicly available. The matching models are trained on simulated interactions generated from a hidden ``true'' compatibility plus noise. Results on simulated data show that the pipeline works; they do not prove real-world accuracy.
+  \item \textbf{Cost.} All services must run on free tiers (Vercel, Supabase, Hugging Face Spaces, and the Groq or Gemini free LLM tiers).
+  \item \textbf{Ethics.} Staying single is a valid outcome. The platform never pressures users to marry, and survey participation is anonymous and voluntary.
+\end{itemize}

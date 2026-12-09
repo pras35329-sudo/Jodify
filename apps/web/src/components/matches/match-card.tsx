@@ -50,10 +50,11 @@ type BpStatus = "aligned" | "flexible" | "mismatch";
 
 export type MatchCardData = {
   candidate_id: string;
-  score: number;
+  score: number | null;
   explanation: string;
   worth_discussing?: string[];
   liked_you?: boolean;
+  shap?: { feature: string; label: string; shap: number }[];
   components?: Record<string, number>;
   blueprint_comparison: {
     field: string;
@@ -175,16 +176,20 @@ export function MatchCard({
   onLike,
   onPass,
   busy,
+  likeLabel,
+  passLabel = "Pass",
 }: {
   data: MatchCardData;
   onLike: (id: string) => void;
   onPass: (id: string) => void;
   busy: boolean;
+  likeLabel?: string;
+  passLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [bioOpen, setBioOpen] = useState(false);
   const p = data.profile;
-  const pct = Math.round(data.score * 100);
+  const pct = data.score == null ? null : Math.round(data.score * 100);
   const pronoun = p.pronouns === "custom" ? p.pronouns_custom : labelOf(PRONOUNS, p.pronouns);
   const gender = p.gender === "self_describe" ? p.gender_self_describe : labelOf(GENDERS, p.gender);
   const active = activity(p.last_active_at);
@@ -215,7 +220,9 @@ export function MatchCard({
             </Badge>
           )}
         </div>
-        <Badge variant="glass" className="absolute right-3 top-4 text-sm font-semibold">{pct}% match</Badge>
+        {pct != null && (
+          <Badge variant="glass" className="absolute right-3 top-4 text-sm font-semibold">{pct}% match</Badge>
+        )}
       </div>
 
       <CardContent className="space-y-4 p-5">
@@ -281,6 +288,42 @@ export function MatchCard({
           </div>
         )}
 
+        {/* F18 — SHAP: which factors pushed the mutual-interest model up or down */}
+        {data.shap && data.shap.length > 0 && (
+          <details className="group rounded-xl border p-3">
+            <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-medium">
+              What drove this match
+              <span className="text-xs font-normal text-muted-foreground group-open:hidden">AI explanation (SHAP)</span>
+            </summary>
+            <ul className="mt-3 space-y-1.5">
+              {(() => {
+                const max = Math.max(...data.shap!.map((x) => Math.abs(x.shap)), 1e-6);
+                return data.shap!.map((x) => (
+                  <li key={x.feature} className="grid grid-cols-[1fr_auto] items-center gap-2 text-xs">
+                    <span className="truncate">{x.label}</span>
+                    <span className="flex w-28 items-center">
+                      <span className="flex h-2 w-1/2 justify-end">
+                        {x.shap < 0 && (
+                          <span className="h-full rounded-l-full bg-amber-500" style={{ width: `${(Math.abs(x.shap) / max) * 100}%` }} />
+                        )}
+                      </span>
+                      <span className="h-3 w-px bg-border" />
+                      <span className="flex h-2 w-1/2">
+                        {x.shap > 0 && (
+                          <span className="h-full rounded-r-full bg-emerald-500" style={{ width: `${(x.shap / max) * 100}%` }} />
+                        )}
+                      </span>
+                    </span>
+                  </li>
+                ));
+              })()}
+            </ul>
+            <p className="mt-2 text-[11px] text-muted-foreground">
+              Green pushed towards a mutual match, amber away — exact SHAP values of our reciprocal model, averaged over both directions.
+            </p>
+          </details>
+        )}
+
         {p.interests.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             {p.interests.slice(0, 8).map((t) => (
@@ -338,10 +381,10 @@ export function MatchCard({
 
         <div className="flex gap-2 pt-1">
           <Button variant="outline" size="lg" className="flex-1" onClick={() => onPass(data.candidate_id)} disabled={busy}>
-            <X className="h-4 w-4" /> Pass
+            <X className="h-4 w-4" /> {passLabel}
           </Button>
           <Button size="lg" className="flex-1" onClick={() => onLike(data.candidate_id)} disabled={busy}>
-            <Heart className="h-4 w-4" /> {data.liked_you ? "Like back" : "Like"}
+            <Heart className="h-4 w-4" /> {likeLabel ?? (data.liked_you ? "Like back" : "Like")}
           </Button>
         </div>
       </CardContent>

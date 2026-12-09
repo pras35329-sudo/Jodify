@@ -3,7 +3,7 @@
 import { Heart } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,8 +22,15 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setRawError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const setError = (msg: string | null) => setRawError(msg ? friendlyAuthError(msg) : null);
+
+  // Show why a Google / link sign-in bounced back here (set by /auth/confirm).
+  useEffect(() => {
+    const reason = new URLSearchParams(window.location.search).get("error");
+    if (reason) setRawError(friendlyAuthError(reason));
+  }, []);
 
   if (!isSupabaseConfigured) {
     return (
@@ -205,6 +212,26 @@ export default function LoginPage() {
       </div>
     </Shell>
   );
+}
+
+/** Turn raw auth errors into something a person can act on. */
+function friendlyAuthError(msg: string): string {
+  if (/failed to fetch|fetch failed|network|ENOTFOUND|load failed/i.test(msg)) {
+    return "We can't reach the sign-in server right now. Check your internet — if it keeps happening, the Jodify database may be paused. Please try again in a minute.";
+  }
+  if (/invalid login credentials/i.test(msg)) {
+    return "That email and password don't match. If you signed up with Google, use “Continue with Google” instead.";
+  }
+  if (/already registered|already been registered|user already exists/i.test(msg)) {
+    return "An account with this email already exists — sign in instead, or use “Continue with Google”.";
+  }
+  if (/email not confirmed/i.test(msg)) {
+    return "Please confirm your email first (check your inbox), then sign in.";
+  }
+  if (/access_denied|cancel/i.test(msg)) {
+    return "Google sign-in was cancelled. You can try again whenever you're ready.";
+  }
+  return msg;
 }
 
 /**

@@ -1,0 +1,123 @@
+% =====================================================================
+%  APPENDICES
+% =====================================================================
+
+\chapter{Survey Questionnaires}
+\label{app:survey}
+
+\section{Google Forms survey}
+
+\fillin{Paste the questions of the Google Form here, in order, with their answer options. Google Forms: open the form, then use Print (three-dot menu) to copy the full question list.}
+
+\section{In-app Marriage Attitudes Survey (version 2.0)}
+
+All Likert items use a five-point scale (1 = strongly disagree, 5 = strongly agree).
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{3.2cm} >{\raggedright\arraybackslash}p{10.4cm}}
+\toprule
+\textbf{Dimension} & \textbf{Item} \\
+\midrule
+\endhead
+Finance & I don't feel financially ready for marriage. \\
+ & Wedding and dowry costs worry me. \\
+Family pressure & My family pressures me about marriage. \\
+ & It's hard to go against my family's wishes. \\
+Gender roles & I worry marriage means unequal gender roles. \\
+ & I fear losing independence in household duties. \\
+Fear of the wrong partner & Fear of choosing the wrong partner holds me back. \\
+ & Seeing marriages fail makes me cautious. \\
+Career & I want to focus on my career first. \\
+ & Marriage could slow my career down. \\
+Independence & I value my independence too much right now. \\
+ & I like my life the way it is. \\
+Children & Pressure to have children puts me off marriage. \\
+ & I'm unsure about, or don't want, children. \\
+Mental health & Marriage feels overwhelming for my mental health. \\
+ & I feel anxious about such a big commitment. \\
+App fatigue & Dating/matrimony apps exhaust me. \\
+ & Endless swiping has burned me out. \\
+Safety & Safety concerns make dating hard for me. \\
+Exclusion & Matrimony options don't include people like me. \\
+\midrule
+Attention check & To show you're reading carefully, please select 4 for this statement. \\
+Outcome & I would like to be married within the next 3 years. \\
+Want to marry & Yes, someday / Maybe, not sure / No, and that's my choice / I'm already married \\
+Demographics & Age group (18--24, 25--29, 30--34, 35+); gender; city tier (metro, Tier 1, 2, 3); relationship status; education; work status \\
+\bottomrule
+\end{longtable}
+
+\chapter{ML Service API}
+\label{app:api}
+
+All endpoints require the \texttt{X-Service-Key} header, except the health check.
+
+\begin{longtable}{>{\ttfamily}p{4.6cm} >{\raggedright\arraybackslash}p{9cm}}
+\toprule
+\normalfont\textbf{Endpoint} & \textbf{Purpose} \\
+\midrule
+\endhead
+GET /health & Service health check \\
+POST /embed, /embed/user & Sentence embeddings for profile text \\
+POST /score & Compatibility and reciprocal score for a pair \\
+POST /explain, /cards & Explanations and explained match cards \\
+POST /daily-matches & One user's ranked matches \\
+POST /batch/run, GET /batch/status & Run and monitor the ECDA daily batch \\
+POST /train/cf & Retrain collaborative filtering on live likes \\
+POST /conversation/prompts & Stage-based conversation prompts \\
+POST /simulate-future & Future Together simulator \\
+POST /talk-to-parents & Talking points for family conversations \\
+POST /profile/assist & AI profile helper \\
+POST /moderate/text & Dowry, scam and toxicity screening \\
+POST /moderate/image & NSFW image screening \\
+POST /verify/face & Selfie verification \\
+POST /fraud/score & Fake-profile anomaly score \\
+POST /events/recommend & Meetup recommendations \\
+POST /research/cluster, /research/topics & Persona clustering and topic modelling \\
+POST /research/study & Full survey analysis report \\
+POST /study/candidates, /study/analyze & Blind user study: profiles and analysis \\
+POST /readiness/score, /readiness/change & Readiness Index and its change \\
+GET /readiness/validation & Estimator validation on simulated data \\
+POST /money/simulate & Money Map Monte Carlo simulation \\
+POST /coach/tone & Soft start-up tone coach \\
+GET /observatory & NFHS Marriage Observatory analysis \\
+GET /safety/eval & Safety classifier evaluation report \\
+\bottomrule
+\end{longtable}
+
+\chapter{Setup and Running Instructions}
+\label{app:setup}
+
+\begin{enumerate}
+  \item \textbf{Requirements:} Node.js 20+, Python 3.11, a free Supabase project, and a free Groq or Gemini API key (optional; Ollama can be used locally instead).
+  \item \textbf{Database:} apply the SQL files in \texttt{supabase/migrations/} in order, then run the seed script to create synthetic users.
+  \item \textbf{ML service:}
+\begin{lstlisting}
+cd services/ml
+python -m venv .venv
+.venv\Scripts\activate          (Windows)   or   source .venv/bin/activate
+pip install -r requirements.txt
+copy .env.example .env           (then fill in the values)
+python train.py                  (trains and saves all models)
+uvicorn main:app --port 8000
+\end{lstlisting}
+  \item \textbf{Web app:}
+\begin{lstlisting}
+cd apps/web
+npm install
+copy .env.example .env.local     (then fill in the values)
+npm run dev                      (opens on http://localhost:3000)
+\end{lstlisting}
+  \item \textbf{Tests:} \texttt{pytest} in \texttt{services/ml}; \texttt{npm run lint} and \texttt{npx tsc --noEmit} in \texttt{apps/web}.
+\end{enumerate}
+
+Secrets are never committed; only the \texttt{.env.example} templates are in the repository.
+
+\chapter{Additional Screenshots}
+\label{app:screens}
+
+\screenshot{onboarding.png}{Onboarding: Life Blueprint step}{fig:onboarding}
+\screenshot{todays_matches.png}{Today's matches (at most five a day)}{fig:today}
+\screenshot{chat_stages.png}{Chat with guided conversation stages and the tone check}{fig:chat}
+\screenshot{readiness.png}{Readiness Index check-in and recommendations}{fig:readiness}
+\screenshot{money_map.png}{Money Map: Monte Carlo simulation of a couple's finances}{fig:moneymap}
+\screenshot{observatory.png}{Marriage Observatory page}{fig:observatory}

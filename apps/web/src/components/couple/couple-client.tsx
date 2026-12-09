@@ -31,8 +31,12 @@ function thisMonth() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
 }
 
-const MONTH_FMT = (d: string) =>
-  new Date(d).toLocaleDateString(undefined, { month: "short", year: "numeric" });
+// Deterministic (no locale/timezone) so server and browser render identically.
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTH_FMT = (d: string) => {
+  const [y, m] = d.slice(0, 7).split("-");
+  return `${MONTHS[Number(m) - 1] ?? m} ${y}`;
+};
 
 function toTrend(checkins: Checkin[]): TrendPoint[] {
   // Average each month across both partners' entries.

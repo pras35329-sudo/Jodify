@@ -28,6 +28,25 @@ def test_dowry_classifier_learns():
     assert not clf.predict("let's go for a trek this weekend")["is_dowry"]
 
 
+# Regression: plain greetings were flagged as dowry in live chats ("hii" scored 0.505).
+GREETINGS = ["hii", "Hiii", "hi", "hey", "hello", "Hi there!", "good morning", "kaise ho"]
+
+
+def test_dowry_classifier_ignores_greetings():
+    texts, labels = dowry.build_dataset()
+    clf = dowry.DowryClassifier().fit(texts, labels)
+    for g in GREETINGS:
+        assert not clf.predict(g)["is_dowry"], g
+
+
+def test_moderation_does_not_flag_greetings():
+    # Uses the saved (deployed) model, so this also checks models/dowry.joblib.
+    for g in GREETINGS:
+        assert not moderation.moderate_text(g)["flagged"], g
+    # ...while a real demand is still caught.
+    assert moderation.moderate_text("my parents expect 10 lakh cash and a car as dowry")["label"] == "dowry"
+
+
 # --- Moderation ------------------------------------------------------------
 def test_moderation_flags_scam():
     v = moderation.moderate_text("send me money on upi, my gpay number is 9876543210")

@@ -1,0 +1,119 @@
+% =====================================================================
+\chapter{Proposed System}
+\label{ch:proposed}
+% =====================================================================
+
+\ProjectShort{} is a web platform in which every feature answers one of the four reasons for delay. This chapter describes the user journey and then the features, grouped by reason. Figure~\ref{fig:mapping} summarises the mapping.
+
+\section{User journey}
+
+\begin{enumerate}
+  \item \textbf{Sign up} with an email one-time password or Google. The date of birth is checked, and users must be 18 or older.
+  \item \textbf{Onboarding} in steps: identity (gender identity, pronouns, orientation, genders of interest), basics and photos, values and a short Big Five personality test, the Life Blueprint, money habits, conflict-style scenarios, interests and privacy settings. Progress is saved so a user can stop and resume, and onboarding is not shown again once complete.
+  \item \textbf{Today's matches:} up to five profiles a day, each with an explanation. The user likes or passes on each one.
+  \item \textbf{Likes:} a page lists people who have liked the user. The user can accept, which creates a mutual match, or decline, with an undo option.
+  \item \textbf{Chat} opens only after a mutual match. Messages appear instantly through realtime updates and are screened for dowry demands, scams and abuse.
+  \item \textbf{Going further:} the Future Together simulator, the Talk-to-parents helper, Couple Mode once both partners mark themselves as together, and community meetups.
+\end{enumerate}
+
+\section{Features for ``less options''}
+
+\begin{itemize}
+  \item \textbf{Inclusive pool.} All gender identities and orientations are supported, with ``Life partnership'' as an intent. Matching checks that each person's ``interested in'' setting includes the other, so nobody is filtered out by a binary design.
+  \item \textbf{Semantic candidate generation.} Bios, interests and values are turned into 384-dimension sentence embeddings. Candidates are retrieved by cosine similarity using pgvector, so people with similar outlooks are found even when they describe themselves in different words.
+  \item \textbf{Likes you.} People who have already liked the user are shown first, because observed interest is more reliable than predicted interest.
+  \item \textbf{Fair exposure.} The daily batch caps the attention each person receives, so less-popular profiles still appear in someone's batch.
+  \item \textbf{Community meetups.} Small group events (treks, book clubs, cooking) by city, recommended using KMeans clusters of interests.
+\end{itemize}
+
+\section{Features for ``introvertness''}
+
+\begin{itemize}
+  \item \textbf{Slow matching.} Five matches a day and a limit on open conversations; there is no endless feed to keep up with.
+  \item \textbf{Guided conversation stages.} Chats move from \emph{Light} to \emph{Values} to \emph{Future}. Each stage suggests prompts based on shared interests, and the Values stage includes the ``36 questions'' of Aron et al.\ \cite{aron1997}.
+  \item \textbf{Soft start-up coach.} Before sending a message, a user can check its tone. The coach flags Gottman's ``Four Horsemen'' (criticism, contempt, defensiveness and stonewalling) and suggests a gentler version.
+  \item \textbf{AI profile helper.} Suggests improvements to the bio from the user's own answers. The user edits the suggestion before saving; nothing is posted automatically.
+  \item \textbf{Polite closure.} One-tap respectful goodbye messages, so ending a conversation needs neither confrontation nor ghosting.
+  \item \textbf{Small meetups} with compatible attendees, for those who prefer to meet in person in a group.
+\end{itemize}
+
+\section{Features for ``compatibility issue''}
+
+\begin{itemize}
+  \item \textbf{Life Blueprint.} Seven questions on post-marriage expectations: career after marriage, living arrangement, sharing of chores, finances, relocation, surname change and care of parents. Match cards show agreements and clashes side by side.
+  \item \textbf{Compatibility score.} A weighted sum of Blueprint alignment, life goals, values, interests, bio similarity, financial habits, conflict style and personality (Table~\ref{tab:weights}).
+  \item \textbf{Reciprocal model.} Predicts how likely each person is to like the other, and combines the two probabilities with a harmonic mean.
+  \item \textbf{Explainable match cards.} Each card shows the main factors behind the match (exact SHAP values) with a plain-language summary.
+  \item \textbf{Conflict-style compatibility.} Scenario questions classify each user's style (collaborative, avoidant, volatile or validating), and pairs are scored using Gottman's findings.
+  \item \textbf{Future Together simulator.} After a mutual match, a language model uses both users' Blueprints, money answers and conflict styles to simulate a realistic month together: a budget, a festival with in-laws, a career move and a disagreement. It lists likely friction points, strengths and three questions to discuss, and is labelled ``a conversation starter, not a prediction''.
+\end{itemize}
+
+\section{Features for ``commitment fear''}
+
+\begin{itemize}
+  \item \textbf{Timeline matching.} Users choose 0--1 year, 1--3 years, 3--5 years or ``Just exploring''. Only overlapping timelines are matched, so a user who is exploring never meets someone in a hurry.
+  \item \textbf{Kids preference filter.} Users who do not want children are matched only with compatible users.
+  \item \textbf{Readiness Index.} A short check-in every 14 days scores readiness using only \emph{removable} barriers, such as money worries, family pressure or fear of the wrong partner. Career focus, independence and not wanting children are treated as priorities, not problems. Each check-in recommends specific features.
+  \item \textbf{Money Map.} A Monte Carlo simulation of a couple's finances (incomes, expenses, savings and wedding cost) that shows the range of likely outcomes, turning vague money fears into concrete numbers.
+  \item \textbf{Talk-to-parents helper.} Generates respectful talking points in English or Hindi for difficult conversations: a later timeline, an intercaste or interfaith match, not wanting children, or being LGBTQ+, the last with safety advice.
+  \item \textbf{Couple Mode.} Monthly check-ins on mood, communication and goals, with a trend chart and counselling resources.
+\end{itemize}
+
+\section{Cross-cutting features}
+
+\begin{itemize}
+  \item \textbf{Trust and safety:} chat screening for dowry demands (with information on the Dowry Prohibition Act, 1961), scams and abuse; NSFW photo screening; selfie verification; a fake-profile anomaly score; report and block; and an admin moderation queue.
+  \item \textbf{Privacy:} discreet mode, photo blur until mutual match, orientation hidden by default, and row-level security in the database.
+  \item \textbf{Family Mode:} a parent can suggest profiles, but only the user can like, accept or chat. Parents cannot see chats, and the user can revoke the link at any time.
+  \item \textbf{Research Lab and Marriage Observatory:} the anonymous survey and its analysis, persona clustering, and NFHS-based trends.
+\end{itemize}
+
+\section{Mapping of reasons to features}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\small,
+  reason/.style={draw, thick, rounded corners, fill=red!8, minimum width=3.2cm, minimum height=1.1cm, align=center},
+  feat/.style={draw, rounded corners, fill=blue!5, text width=7.4cm, minimum height=1.1cm, align=left, inner sep=4pt},
+  arr/.style={-{Stealth[length=2.5mm]}, thick}
+]
+\node[reason] (r1) at (0,0) {\textbf{Less options}};
+\node[reason] (r2) at (0,-1.8) {\textbf{Introvertness}};
+\node[reason] (r3) at (0,-3.6) {\textbf{Compatibility}\\\textbf{issue}};
+\node[reason] (r4) at (0,-5.4) {\textbf{Commitment fear}};
+\node[reason, fill=gray!12] (r5) at (0,-7.2) {\textbf{Safety}\\(all users)};
+
+\node[feat, right=1.3cm of r1] (f1) {Inclusive pool $\cdot$ semantic candidates $\cdot$ Likes you $\cdot$ fair exposure (ECDA) $\cdot$ meetups};
+\node[feat, right=1.3cm of r2] (f2) {5 a day $\cdot$ guided stages $\cdot$ AI prompts $\cdot$ tone coach $\cdot$ profile helper $\cdot$ polite closure};
+\node[feat, right=1.3cm of r3] (f3) {Life Blueprint $\cdot$ compatibility score $\cdot$ reciprocal model $\cdot$ SHAP cards $\cdot$ conflict style $\cdot$ Future Together};
+\node[feat, right=1.3cm of r4] (f4) {Timeline and kids filters $\cdot$ Readiness Index $\cdot$ Money Map $\cdot$ Talk-to-parents $\cdot$ Couple Mode};
+\node[feat, right=1.3cm of r5, fill=gray!6] (f5) {Dowry, scam and abuse detection $\cdot$ NSFW screening $\cdot$ selfie check $\cdot$ fraud score};
+
+\foreach \i in {1,...,5} { \draw[arr] (r\i) -- (f\i); }
+
+\node[above=0.25cm of r1, font=\small\bfseries] {Reason (survey)};
+\node[above=0.25cm of f1, font=\small\bfseries] {\ProjectShort{} features};
+\end{tikzpicture}
+\caption{Mapping of the survey's reasons for delay to \ProjectShort{} features}
+\label{fig:mapping}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Reasons for delay, the barrier each creates, and the methods used}
+\label{tab:reasonmap}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.5cm} >{\raggedright\arraybackslash}p{3.4cm} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Reason} & \textbf{Barrier it creates} & \textbf{Algorithms and methods} \\
+\midrule
+Less options & Small, narrow pool of suitable people & MiniLM embeddings with pgvector retrieval; exposure-constrained deferred acceptance; KMeans for meetups \\
+Introvertness & Hard to start or keep conversations & Stage-based prompt selection; Four Horsemen tone classifier; LLM rewriting \\
+Compatibility issue & Fear of hidden clashes after marriage & Weighted compatibility score; logistic regression; harmonic mean; exact SHAP; LLM simulation \\
+Commitment fear & Not feeling ready; outside pressure & Hard filters; weighted readiness index; Monte Carlo simulation; LLM talking points \\
+Safety & Scams, dowry demands, fake profiles & TF-IDF + MiniLM ensemble; NudeNet; DeepFace; IsolationForest \\
+\bottomrule
+\end{tabularx}
+\end{table}

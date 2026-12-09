@@ -1,0 +1,15 @@
+% =====================================================================
+\chapter{Future Work}
+\label{ch:future}
+% =====================================================================
+
+\begin{enumerate}
+  \item \textbf{Retrain on real interactions.} Once real users have made enough likes, passes and replies, retrain the reciprocal model and collaborative filtering on that data and repeat the evaluation of Chapter~\ref{ch:results}. Real data should make the reciprocal hit rate and collaborative filtering meaningful.
+  \item \textbf{A larger, representative survey.} Extend the survey beyond our own networks to Tier-2 and Tier-3 cities and to non-students, and run the full statistical pipeline (reliability, factor analysis, group tests and the intention model) on at least 150 valid responses.
+  \item \textbf{Longitudinal readiness study.} Ask testers to take the Readiness check-in on day one and again after about two weeks, and use the AIPW and encouragement-design estimators to find which features actually reduce barriers.
+  \item \textbf{Regional languages.} Extend the safety classifier and the Talk-to-parents helper to Marathi, Tamil, Bengali and other languages, for example by fine-tuning MuRIL or IndicBERT on consented, labelled messages.
+  \item \textbf{Richer models.} Try gradient-boosted trees or a small neural model for the like prediction, with TreeSHAP for explanations, and compare them against the logistic-regression baseline.
+  \item \textbf{Progressive web app.} Add offline support and push notifications so the platform behaves like a mobile app without a separate code base.
+  \item \textbf{Counsellor network.} Partner with premarital counsellors so that Couple Mode can offer real sessions, not only resources.
+  \item \textbf{Fairness audits.} Report exposure and match rates by gender, orientation and city tier every month, to check that no group is systematically disadvantaged.
+\end{enumerate}

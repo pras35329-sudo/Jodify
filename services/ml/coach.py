@@ -349,13 +349,74 @@ def _get_model() -> ToneModel:
     return _model
 
 
-def analyze_tone(text: str) -> Dict:
+_HORSEMEN = ("criticism", "contempt", "defensiveness", "stonewalling")
+
+
+def _llm_classify(text: str) -> Optional[set]:
+    """Classify a draft into Gottman's Four Horsemen with the LLM.
+
+    The small trained model (English-only, tiny dataset) misses plenty of harsh
+    messages — "stop being so lazy", "I don't care anymore", or anything in
+    Hinglish/Marathi — so the user saw "gentle start-up" with no advice. The LLM
+    is far better at this and handles mixed languages. Returns a set of flags, or
+    None if no LLM is available (caller then falls back to the model).
+    """
+    try:
+        out = llm.generate(
+            "You are a Gottman couples-therapy coach. Decide whether a message a "
+            "partner is about to send contains any of the Four Horsemen:\n"
+            "- criticism: attacking character, blame, 'you always/never', complaints aimed at the person\n"
+            "- contempt: insults, name-calling, mockery, sarcasm, superiority (including slurs in any language)\n"
+            "- defensiveness: counter-attacking, making excuses, 'not my fault', 'you started it'\n"
+            "- stonewalling: shutting down, withdrawing, dismissive 'whatever', 'I don't care', 'do what you want'\n"
+            "The text may be English, Hindi, Marathi or Hinglish (romanized). "
+            "Reply with ONLY a JSON array of the labels that clearly apply, e.g. "
+            '["criticism"] or ["contempt","defensiveness"]. If the message is a '
+            "warm, respectful soft start-up with none of them, reply with [].",
+            text,
+            max_tokens=40,
+            temperature=0.0,
+            timeout=6.0,
+        )
+        import json, re as _re
+
+        m = _re.search(r"\[.*?\]", out, _re.S)
+        labels = json.loads(m.group(0)) if m else []
+        return {l.strip().lower() for l in labels if isinstance(l, str) and l.strip().lower() in _HORSEMEN}
+    except Exception:
+        return None
+
+
+def analyze_tone(text: str, use_llm: bool = True) -> Dict:
     """Detect the Four Horsemen in a draft; return flags + the antidote."""
     probs = _get_model().predict(text)
-    flags = {h for h, rx in _RULES.items() if rx.search(text)}
-    for h in ("criticism", "contempt", "defensiveness", "stonewalling"):
-        if probs.get(h, 0) >= 0.5:
-            flags.add(h)
+    flags: set = set()
+
+    # Primary: the LLM (strong, multilingual). Fall back to the trained model +
+    # regex rules only when the LLM is unavailable, so detection still works
+    # offline — just less sharply.
+    llm_flags = _llm_classify(text) if use_llm else None
+    if llm_flags is not None:
+        flags |= llm_flags
+        for h in llm_flags:
+            probs[h] = max(probs.get(h, 0.0), 0.8)
+    else:
+        flags |= {h for h, rx in _RULES.items() if rx.search(text)}
+        for h in _HORSEMEN:
+            if probs.get(h, 0) >= 0.5:
+                flags.add(h)
+
+    # Safety net regardless of the LLM: an EN/HI/MR insult or slur is always
+    # contempt — the model and even the LLM can miss romanized abuse.
+    try:
+        import speech_safety
+
+        if speech_safety.check_wordlist(text)["abusive"]:
+            flags.add("contempt")
+            probs["contempt"] = max(probs.get("contempt", 0.0), 0.9)
+    except Exception:
+        pass
+
     order = sorted(flags, key=lambda h: -probs.get(h, 0))
     return {
         "flags": order,
@@ -373,7 +434,7 @@ def _template_rewrite(text: str) -> str:
 
 def rewrite(text: str, use_llm: bool = True) -> Dict:
     """Suggest a gentle start-up version of a harsh message."""
-    analysis = analyze_tone(text)
+    analysis = analyze_tone(text, use_llm=use_llm)
     if analysis["gentle"]:
         return {**analysis, "suggestion": None, "source": None}
     if use_llm:

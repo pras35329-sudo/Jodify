@@ -1,0 +1,14 @@
+% ---------------- Abstract ----------------
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+
+Marriage in India is being postponed: NFHS data show women's median age at first marriage rising from 17.4 to 18.9 years between 2005--06 and 2019--21. Our Google Forms survey of young people found that most were not afraid of marriage but were delaying it, for four main reasons: too few suitable options, introversion, compatibility concerns and fear of commitment.
+
+We designed and built \ProjectShort, an inclusive, AI-powered matrimony platform in which each feature addresses one of these reasons. The matching engine applies hard filters, retrieves candidates by sentence-embedding similarity, and scores each pair on a ``Life Blueprint'' of post-marriage expectations, values, money habits and conflict style. A reciprocal logistic-regression model predicts interest in both directions, and the two probabilities are combined by a harmonic mean so that one-sided matches score low. A daily batch based on exposure-constrained deferred acceptance gives each user at most five matches and caps the attention any one profile receives. Every match is explained with exact SHAP values.
+
+For introverted users the platform offers guided conversation stages, AI prompts and a tone coach. For users unsure about commitment it offers timeline matching, a Readiness Index, a Future Together simulator and a Monte Carlo ``Money Map''. A safety layer detects dowry demands, scams and abuse in chat using an ensemble of TF-IDF and MiniLM classifiers.
+
+On 3,000 simulated users and 118,640 interactions, the reciprocal model reached a test ROC-AUC of 0.646, and the hybrid ranker improved NDCG@5 from 0.506 (random order) to 0.568. Fairness re-ranking cut the Gini coefficient of exposure from 0.404 to 0.103, and on live data the daily batch cut the Gini of likes received from 0.306 to 0.195. The safety classifier reached a macro-F1 of 0.899 on a hand-written challenge set. Across 35 Indian states, one standard deviation more women with secondary education went with marriage 1.40 years later ($R^2 = 0.555$). The project shows that a matching platform can be designed around the reasons people delay marriage rather than around profile volume.
+
+\vspace{0.5cm}
+\textbf{Keywords:} reciprocal recommender systems, stable matching, explainable AI, SHAP, fairness of exposure, marriage delay, India, NFHS.
