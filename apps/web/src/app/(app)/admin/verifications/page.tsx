@@ -34,8 +34,12 @@ export default async function AdminVerifications() {
     : { data: [] as any[] };
   const prof = new Map((people ?? []).map((p: any) => [p.id, p]));
 
-  // Sign the still-available (un-purged) documents for review.
-  const paths = sorted.flatMap((r: any) => (r.purged ? [] : [r.doc_path, r.selfie_path])).filter(Boolean);
+  // Only PENDING submissions still have their files in storage — a decision
+  // (approve/reject) deletes them. So we only ever sign + link pending rows;
+  // decided rows show no link (otherwise the admin gets a 404 on a deleted file).
+  const paths = sorted
+    .flatMap((r: any) => (r.status === "pending" ? [r.doc_path, r.selfie_path] : []))
+    .filter(Boolean);
   const signed = new Map<string, string>();
   if (paths.length) {
     const { data } = await admin.storage.from("aadhaar-uploads").createSignedUrls(paths, 300);
@@ -88,19 +92,23 @@ export default async function AdminVerifications() {
                     )}
                   </td>
                   <td className="px-3 py-2 whitespace-nowrap">
-                    {r.purged ? (
+                    {r.status !== "pending" ? (
                       <span className="text-xs text-muted-foreground">deleted</span>
                     ) : (
                       <span className="flex gap-2">
-                        {signed.get(r.doc_path) && (
+                        {signed.get(r.doc_path) ? (
                           <a href={signed.get(r.doc_path)} target="_blank" rel="noreferrer" className="text-xs underline">
                             Aadhaar
                           </a>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">Aadhaar missing</span>
                         )}
-                        {signed.get(r.selfie_path) && (
+                        {signed.get(r.selfie_path) ? (
                           <a href={signed.get(r.selfie_path)} target="_blank" rel="noreferrer" className="text-xs underline">
                             selfie
                           </a>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">selfie missing</span>
                         )}
                       </span>
                     )}
