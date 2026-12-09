@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 
 import { PageHeader } from "@/components/page-header";
-import { AadhaarVerify } from "@/components/verify/aadhaar-verify";
+import { AadhaarVerify, type VerifyStatus } from "@/components/verify/aadhaar-verify";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 
@@ -24,13 +25,35 @@ export default async function VerifyPage() {
 
   const hasBasics = !!(profile?.full_name || profile?.display_name) && !!profile?.date_of_birth;
 
+  // Latest submission (aadhaar_checks is admin/service-role only, so read it
+  // with the service role for this user).
+  let status: VerifyStatus = profile?.aadhaar_verified ? "verified" : "none";
+  let rejectReason: string | null = null;
+  if (!profile?.aadhaar_verified) {
+    const admin = createAdminClient();
+    const { data: last } = admin
+      ? await admin
+          .from("aadhaar_checks")
+          .select("status, fail_reason")
+          .eq("user_id", user.id)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle()
+      : { data: null };
+    if (last?.status === "pending") status = "pending";
+    else if (last?.status === "rejected") {
+      status = "rejected";
+      rejectReason = last.fail_reason ?? null;
+    }
+  }
+
   return (
     <div className="mx-auto w-full max-w-xl px-4 py-6">
       <PageHeader
         title="Verify your identity"
-        subtitle="A one-time Aadhaar check unlocks chatting and video calls. It keeps Jodify safe and adults-only."
+        subtitle="Upload your Aadhaar and a selfie. An admin reviews it, then chatting and video calls unlock. It keeps Jodify safe and adults-only."
       />
-      <AadhaarVerify verified={!!profile?.aadhaar_verified} hasBasics={hasBasics} />
+      <AadhaarVerify status={status} rejectReason={rejectReason} hasBasics={hasBasics} />
     </div>
   );
 }

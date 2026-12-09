@@ -1,36 +1,47 @@
 "use client";
 
-import { BadgeCheck, Camera, FileCheck2, Loader2, ShieldCheck, Upload } from "lucide-react";
+import { BadgeCheck, Camera, Clock, FileCheck2, Loader2, ShieldCheck, Upload, XCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 
-type Step = "consent" | "upload" | "done";
+export type VerifyStatus = "none" | "pending" | "verified" | "rejected";
 
 /**
- * Aadhaar verification flow: consent → upload Aadhaar + live selfie → result.
- * The files go straight to the server route; nothing Aadhaar-related is stored
- * in the browser. On success, chat and calls unlock.
+ * Manual identity verification: the user uploads their Aadhaar document + a
+ * selfie, which an admin reviews and approves or rejects. Nothing is checked
+ * automatically. On approval, chat and calls unlock. The files go straight to
+ * the server route; nothing is stored in the browser.
  */
-export function AadhaarVerify({ verified, hasBasics }: { verified: boolean; hasBasics: boolean }) {
+export function AadhaarVerify({
+  status,
+  rejectReason,
+  hasBasics,
+}: {
+  status: VerifyStatus;
+  rejectReason?: string | null;
+  hasBasics: boolean;
+}) {
   const router = useRouter();
-  const [step, setStep] = useState<Step>(verified ? "done" : "consent");
+  const [step, setStep] = useState<"consent" | "upload">("consent");
   const [consent, setConsent] = useState(false);
   const [doc, setDoc] = useState<File | null>(null);
   const [selfie, setSelfie] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [submitted, setSubmitted] = useState(false);
   const docInput = useRef<HTMLInputElement>(null);
   const selfieInput = useRef<HTMLInputElement>(null);
 
-  if (verified || step === "done") {
+  // --- Verified -------------------------------------------------------------
+  if (status === "verified") {
     return (
       <div className="rounded-xl border bg-card p-6 text-center">
         <BadgeCheck className="mx-auto h-10 w-10 text-emerald-500" />
         <h2 className="mt-2 text-lg font-semibold">You&apos;re verified</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Chatting and video calls are unlocked. Your Aadhaar details are deleted within 24 hours.
+          An admin confirmed your identity. Chatting and video calls are unlocked.
         </p>
         <Button className="mt-4" onClick={() => router.push("/matches")}>
           See your matches
@@ -39,9 +50,26 @@ export function AadhaarVerify({ verified, hasBasics }: { verified: boolean; hasB
     );
   }
 
+  // --- Pending review (either already pending, or just submitted) -----------
+  if (status === "pending" || submitted) {
+    return (
+      <div className="rounded-xl border bg-card p-6 text-center">
+        <Clock className="mx-auto h-10 w-10 text-amber-500" />
+        <h2 className="mt-2 text-lg font-semibold">Under review</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Thanks! Our team is reviewing your Aadhaar and selfie. You&apos;ll be able to chat and
+          call once you&apos;re approved — usually within a day. You can close this page.
+        </p>
+        <Button variant="outline" className="mt-4" onClick={() => router.refresh()}>
+          Refresh status
+        </Button>
+      </div>
+    );
+  }
+
   async function submit() {
     if (!doc || !selfie) {
-      setError("Add both your Aadhaar and a selfie.");
+      setError("Add both your Aadhaar document and a selfie.");
       return;
     }
     setBusy(true);
@@ -52,12 +80,12 @@ export function AadhaarVerify({ verified, hasBasics }: { verified: boolean; hasB
       fd.append("selfie", selfie);
       const res = await fetch("/api/verify/aadhaar", { method: "POST", body: fd });
       const data = await res.json();
-      if (res.ok && data.status === "verified") {
-        setStep("done");
+      if (res.ok && data.status === "pending") {
+        setSubmitted(true);
         router.refresh();
         return;
       }
-      setError(data.message ?? data.error ?? "We couldn't verify you. Please try again.");
+      setError(data.message ?? data.error ?? "We couldn't submit that. Please try again.");
     } catch {
       setError("Something went wrong. Please try again.");
     } finally {
@@ -65,27 +93,36 @@ export function AadhaarVerify({ verified, hasBasics }: { verified: boolean; hasB
     }
   }
 
+  // --- Consent --------------------------------------------------------------
   if (step === "consent") {
     return (
       <div className="space-y-4">
+        {status === "rejected" && (
+          <div className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:bg-red-950/40 dark:text-red-200">
+            <span className="flex items-center gap-1.5 font-medium">
+              <XCircle className="h-4 w-4" /> Your previous submission was rejected
+            </span>
+            {rejectReason && <p className="mt-1">Reason: {rejectReason}</p>}
+            <p className="mt-1">Please re-upload a clear Aadhaar document and selfie below.</p>
+          </div>
+        )}
         {!hasBasics && (
           <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-            Add your full name and date of birth to your profile first — we match them against your Aadhaar.
+            Add your full name and date of birth to your profile first — the admin checks they match your Aadhaar.
           </div>
         )}
         <div className="rounded-xl border bg-card p-5">
           <ShieldCheck className="h-8 w-8 text-primary" />
           <h2 className="mt-2 font-semibold">Before you start</h2>
           <ul className="mt-2 space-y-2 text-sm text-muted-foreground">
-            <li>• We read your name, date of birth, gender, photo and the last 4 digits from your Aadhaar&apos;s secure QR.</li>
-            <li>• We use it only to confirm you are a real adult and who you say you are.</li>
-            <li>• Only our admin can see the document, and <strong>everything is deleted within 24 hours</strong>.</li>
-            <li>• We never store your Aadhaar number. We keep only a one-way code so the same Aadhaar can&apos;t make two accounts.</li>
+            <li>• You&apos;ll upload a photo/PDF of your Aadhaar and a selfie of yourself.</li>
+            <li>• An admin reviews them to confirm you are a real adult and who you say you are.</li>
+            <li>• Only our admin can see the document, and it is deleted once reviewed.</li>
             <li>• Use a <strong>masked e-Aadhaar</strong> (it shows only the last 4 digits).</li>
           </ul>
           <label className="mt-4 flex cursor-pointer items-start gap-2 text-sm">
             <input type="checkbox" className="mt-1" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-            <span>I agree to share my Aadhaar for this one-time check, and understand it is deleted within 24 hours.</span>
+            <span>I agree to share my Aadhaar and selfie for a one-time identity review.</span>
           </label>
         </div>
         <Button disabled={!consent || !hasBasics} onClick={() => setStep("upload")}>
@@ -95,7 +132,7 @@ export function AadhaarVerify({ verified, hasBasics }: { verified: boolean; hasB
     );
   }
 
-  // step === "upload"
+  // --- Upload ---------------------------------------------------------------
   return (
     <div className="space-y-4">
       <div className="rounded-xl border bg-card p-5">
@@ -115,9 +152,9 @@ export function AadhaarVerify({ verified, hasBasics }: { verified: boolean; hasB
       </div>
 
       <div className="rounded-xl border bg-card p-5">
-        <h2 className="font-semibold">2. Take a live selfie</h2>
+        <h2 className="font-semibold">2. Take a selfie</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Face the camera in good light. We match it with your Aadhaar photo. Your selfie is never shown to others.
+          Face the camera in good light. The admin compares it with your Aadhaar photo. Your selfie is never shown to others.
         </p>
         <Button variant="outline" className="mt-3" onClick={() => selfieInput.current?.click()}>
           {selfie ? <FileCheck2 className="h-4 w-4 text-emerald-500" /> : <Camera className="h-4 w-4" />}
@@ -141,7 +178,7 @@ export function AadhaarVerify({ verified, hasBasics }: { verified: boolean; hasB
         </Button>
         <Button onClick={submit} disabled={busy || !doc || !selfie}>
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
-          {busy ? "Verifying…" : "Verify me"}
+          {busy ? "Submitting…" : "Submit for review"}
         </Button>
       </div>
     </div>
