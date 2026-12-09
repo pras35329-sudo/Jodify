@@ -1,16 +1,17 @@
 "use client";
 
-import { BadgeCheck, Camera, Clock, FileCheck2, Loader2, ShieldCheck, Upload, XCircle } from "lucide-react";
+import { BadgeCheck, Camera, Clock, FileCheck2, Loader2, RefreshCw, ShieldCheck, Upload, XCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 
 export type VerifyStatus = "none" | "pending" | "verified" | "rejected";
 
 /**
- * Manual identity verification: the user uploads their Aadhaar document + a
- * selfie, which an admin reviews and approves or rejects. Nothing is checked
+ * Manual identity verification: the user uploads their Aadhaar document and
+ * takes a *live* selfie (captured from the webcam, never picked from the
+ * gallery), which an admin reviews and approves or rejects. Nothing is checked
  * automatically. On approval, chat and calls unlock. The files go straight to
  * the server route; nothing is stored in the browser.
  */
@@ -28,11 +29,103 @@ export function AadhaarVerify({
   const [consent, setConsent] = useState(false);
   const [doc, setDoc] = useState<File | null>(null);
   const [selfie, setSelfie] = useState<File | null>(null);
+  const [selfiePreview, setSelfiePreview] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const docInput = useRef<HTMLInputElement>(null);
-  const selfieInput = useRef<HTMLInputElement>(null);
+
+  // --- Live selfie camera ---------------------------------------------------
+  const [cameraOn, setCameraOn] = useState(false);
+  const [camError, setCamError] = useState<string | null>(null);
+  const [camStarting, setCamStarting] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+
+  const stopCamera = useCallback(() => {
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+    setCameraOn(false);
+  }, []);
+
+  // Stop the camera and release any preview URL when the component unmounts.
+  useEffect(() => {
+    return () => {
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+      if (selfiePreview) URL.revokeObjectURL(selfiePreview);
+    };
+    // selfiePreview intentionally captured at unmount via closure refresh below
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const startCamera = useCallback(async () => {
+    setCamError(null);
+    setCamStarting(true);
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw new Error("no-api");
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 960 } },
+        audio: false,
+      });
+      streamRef.current = stream;
+      setCameraOn(true);
+      // Wait a tick so the <video> element is mounted before attaching.
+      requestAnimationFrame(() => {
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          videoRef.current.play().catch(() => {});
+        }
+      });
+    } catch (e) {
+      const err = e as Error & { name?: string };
+      if (err.name === "NotAllowedError" || err.name === "SecurityError") {
+        setCamError("Camera access was blocked. Allow the camera in your browser and try again.");
+      } else if (err.name === "NotFoundError" || err.message === "no-api") {
+        setCamError("No camera was found on this device. A live selfie is required to verify.");
+      } else {
+        setCamError("Couldn't start the camera. Close other apps using it and try again.");
+      }
+    } finally {
+      setCamStarting(false);
+    }
+  }, []);
+
+  const capture = useCallback(() => {
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    if (!video || !canvas || !video.videoWidth) return;
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) return;
+        const file = new File([blob], `selfie-${Date.now()}.jpg`, { type: "image/jpeg" });
+        setSelfie(file);
+        setSelfiePreview((prev) => {
+          if (prev) URL.revokeObjectURL(prev);
+          return URL.createObjectURL(blob);
+        });
+        stopCamera();
+      },
+      "image/jpeg",
+      0.9,
+    );
+  }, [stopCamera]);
+
+  const retake = useCallback(() => {
+    setSelfie(null);
+    setSelfiePreview((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
+    void startCamera();
+  }, [startCamera]);
 
   // --- Verified -------------------------------------------------------------
   if (status === "verified") {
@@ -69,7 +162,7 @@ export function AadhaarVerify({
 
   async function submit() {
     if (!doc || !selfie) {
-      setError("Add both your Aadhaar document and a selfie.");
+      setError("Add your Aadhaar document and take a live selfie.");
       return;
     }
     setBusy(true);
@@ -103,7 +196,7 @@ export function AadhaarVerify({
               <XCircle className="h-4 w-4" /> Your previous submission was rejected
             </span>
             {rejectReason && <p className="mt-1">Reason: {rejectReason}</p>}
-            <p className="mt-1">Please re-upload a clear Aadhaar document and selfie below.</p>
+            <p className="mt-1">Please re-upload a clear Aadhaar document and take a new selfie below.</p>
           </div>
         )}
         {!hasBasics && (
@@ -115,14 +208,14 @@ export function AadhaarVerify({
           <ShieldCheck className="h-8 w-8 text-primary" />
           <h2 className="mt-2 font-semibold">Before you start</h2>
           <ul className="mt-2 space-y-2 text-sm text-muted-foreground">
-            <li>• You&apos;ll upload a photo/PDF of your Aadhaar and a selfie of yourself.</li>
+            <li>• You&apos;ll upload a photo/PDF of your Aadhaar and take a <strong>live selfie</strong> with your camera.</li>
             <li>• An admin reviews them to confirm you are a real adult and who you say you are.</li>
             <li>• Only our admin can see the document, and it is deleted once reviewed.</li>
             <li>• Use a <strong>masked e-Aadhaar</strong> (it shows only the last 4 digits).</li>
           </ul>
           <label className="mt-4 flex cursor-pointer items-start gap-2 text-sm">
             <input type="checkbox" className="mt-1" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-            <span>I agree to share my Aadhaar and selfie for a one-time identity review.</span>
+            <span>I agree to share my Aadhaar and a live selfie for a one-time identity review.</span>
           </label>
         </div>
         <Button disabled={!consent || !hasBasics} onClick={() => setStep("upload")}>
@@ -152,28 +245,76 @@ export function AadhaarVerify({
       </div>
 
       <div className="rounded-xl border bg-card p-5">
-        <h2 className="font-semibold">2. Take a selfie</h2>
+        <h2 className="font-semibold">2. Take a live selfie</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Face the camera in good light. The admin compares it with your Aadhaar photo. Your selfie is never shown to others.
+          Captured from your camera right now — you can&apos;t pick an old photo. Face the camera in good light. The
+          admin compares it with your Aadhaar photo; it is never shown to others.
         </p>
-        <Button variant="outline" className="mt-3" onClick={() => selfieInput.current?.click()}>
-          {selfie ? <FileCheck2 className="h-4 w-4 text-emerald-500" /> : <Camera className="h-4 w-4" />}
-          {selfie ? "Selfie added" : "Take selfie"}
-        </Button>
-        <input
-          ref={selfieInput}
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          capture="user"
-          className="hidden"
-          onChange={(e) => setSelfie(e.target.files?.[0] ?? null)}
-        />
+
+        {/* Hidden canvas used to grab the current video frame. */}
+        <canvas ref={canvasRef} className="hidden" />
+
+        {/* Captured selfie preview */}
+        {selfiePreview && !cameraOn && (
+          <div className="mt-3 space-y-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={selfiePreview}
+              alt="Your captured selfie"
+              className="max-h-64 w-auto rounded-lg border object-cover"
+            />
+            <div className="flex items-center gap-2 text-sm text-emerald-600 dark:text-emerald-400">
+              <FileCheck2 className="h-4 w-4" /> Live selfie captured
+            </div>
+            <Button variant="outline" size="sm" onClick={retake}>
+              <RefreshCw className="h-4 w-4" /> Retake
+            </Button>
+          </div>
+        )}
+
+        {/* Live camera view */}
+        {cameraOn && (
+          <div className="mt-3 space-y-3">
+            <video
+              ref={videoRef}
+              playsInline
+              muted
+              // Mirror the preview so it feels like a mirror to the user.
+              className="max-h-72 w-auto -scale-x-100 rounded-lg border bg-black"
+            />
+            <div className="flex gap-2">
+              <Button size="sm" onClick={capture}>
+                <Camera className="h-4 w-4" /> Capture
+              </Button>
+              <Button variant="ghost" size="sm" onClick={stopCamera}>
+                Cancel
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* Start button (no selfie yet, camera off) */}
+        {!cameraOn && !selfiePreview && (
+          <Button variant="outline" className="mt-3" onClick={startCamera} disabled={camStarting}>
+            {camStarting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
+            {camStarting ? "Starting camera…" : "Open camera"}
+          </Button>
+        )}
+
+        {camError && <p className="mt-2 text-sm text-destructive">{camError}</p>}
       </div>
 
       {error && <p className="text-sm text-destructive">{error}</p>}
 
       <div className="flex gap-2">
-        <Button variant="ghost" onClick={() => setStep("consent")} disabled={busy}>
+        <Button
+          variant="ghost"
+          onClick={() => {
+            stopCamera();
+            setStep("consent");
+          }}
+          disabled={busy}
+        >
           Back
         </Button>
         <Button onClick={submit} disabled={busy || !doc || !selfie}>
