@@ -5,7 +5,7 @@
 
 fastapi==0.115.5
 uvicorn[standard]==0.32.1
-pydantic==2.10.2
+pydantic==2.11.7        # >=2.11.7 required by postgrest 2.34.1 (supabase dep); fastapi allows <3
 python-dotenv==1.0.1
 httpx==0.27.2
 supabase==2.34.1         # DB-backed endpoints; 2.13+ supports sb_publishable_/sb_secret_ keys
